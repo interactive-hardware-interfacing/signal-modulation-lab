@@ -57,5 +57,8 @@
   "digital.16-QAM.ber_errors_10dB": 53,
   "digital.16-QAM.ber_theory_10dB": 0.0017541506210002663,
   "digital.hello_bits": 48,
+  "gfsk.default.bit_errors": 0,
+  "gfsk.bw99.bt05": 1687.5,
+  "gfsk.bw99.fsk": 2125,
   "sampling.alias_7_at_8": 1
 }

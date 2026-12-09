@@ -15,6 +15,7 @@ export default {
   id: 'digital',
   prefix: 'dg', // URL keys: dg_*
   title: 'Digital modulation',
+  short: 'Digital',
   lead: 'Bits become symbols, symbols become points on the I/Q plane, and noise turns each point into a cloud. Type a message and follow it through.',
   cards: [
     { id: 'cons', title: 'Constellation (I/Q plane)', rows: 2, aspect: 1 },

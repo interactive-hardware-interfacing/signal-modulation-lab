@@ -37,7 +37,7 @@ export class Shell {
     this.pending = false;
 
     for (const t of [...tabs, { id: 'about', title: 'About' }]) {
-      const b = el('button', { type: 'button', class: 'tab', role: 'tab', 'data-id': t.id, 'aria-selected': 'false', text: t.title });
+      const b = el('button', { type: 'button', class: 'tab', role: 'tab', 'data-id': t.id, 'aria-selected': 'false', text: t.short ?? t.title, title: t.title });
       b.addEventListener('click', () => this.select(t.id));
       this.tabsEl.append(b);
     }

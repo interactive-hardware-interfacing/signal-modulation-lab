@@ -10,6 +10,7 @@ export const PALETTES = {
     faint: '#b9b6ae', faint2: '#cfccc4', faint3: '#d0cdc5',
     bandBlue: 'rgba(31,95,191,0.08)', bandBlueStrong: 'rgba(31,95,191,0.35)', bandWarn: 'rgba(179,92,0,0.07)',
     legendBg: 'rgba(255,255,255,0.88)', labelBg: 'rgba(255,255,255,0.8)',
+    okBand: 'rgba(45,122,58,0.09)', badBand: 'rgba(192,57,43,0.22)',
   },
   dark: {
     bg: '#1f2024', ink: '#ecebe7', ink2: '#a9a8a2', grid: '#2f3035', axis: '#4b4c52',
@@ -17,6 +18,7 @@ export const PALETTES = {
     faint: '#6a6b71', faint2: '#4f5056', faint3: '#45464c',
     bandBlue: 'rgba(116,167,255,0.13)', bandBlueStrong: 'rgba(116,167,255,0.45)', bandWarn: 'rgba(242,154,74,0.11)',
     legendBg: 'rgba(31,32,36,0.9)', labelBg: 'rgba(31,32,36,0.85)',
+    okBand: 'rgba(99,200,115,0.10)', badBand: 'rgba(255,111,111,0.28)',
   },
 };
 

@@ -227,6 +227,26 @@ for (const mf of ['0', '1']) {
 }
 console.log('ok  audio marking, matched-filter toggle');
 
+// ---- GFSK: the sample-point slider changes the decisions the way the waveform says it should
+{
+  const errs = async (off) => {
+    await page.goto(`${base}?tab=gfsk&gf_bt=0.3&gf_eb=12&gf_off=${off}`, { waitUntil: 'networkidle' });
+    const txt = await page.textContent('#readouts');
+    return Number((txt.match(/Bit errors(\d+)/) ?? [])[1]);
+  };
+  const centre = await errs(50), edge = await errs(5);
+  if (!(Number.isFinite(centre) && Number.isFinite(edge) && edge > centre)) fail(`GFSK: edge sampling (${edge} errors) should be worse than centre (${centre})`);
+  await page.goto(`${base}?tab=gfsk`, { waitUntil: 'networkidle' });
+  await page.fill('#controls input[type=text]', '');
+  await settle();
+  await page.fill('#controls input[type=text]', 'OK');
+  await settle();
+  if ((await page.$$eval('#stage .rx-char', (e) => e.length)) !== 2) fail('GFSK: received text does not follow the message box');
+  const h = await page.$eval('.topbar', (e) => e.getBoundingClientRect().height);
+  if (h > 64) fail(`top bar wraps onto two lines at 1400 px (${h}px tall)`);
+  console.log(`ok  GFSK sample point (centre ${centre} errors, edge ${edge}), message box, top bar`);
+}
+
 // narrow layout: nothing wider than the viewport
 await page.setViewportSize({ width: 390, height: 844 });
 for (const id of tabs) {

@@ -19,6 +19,7 @@ every deploy).
 | Analog modulation | AM, DSB-SC, SSB, FM and PM of a sine, two-tone or square message: the message, the modulated wave with its envelope, the line spectrum with the 2W / W / Carson bandwidth, the instantaneous frequency. Sideband power, 98% bandwidth, overmodulation warning. Listen: the same modulation moved into the audio band (AM as tremolo, FM as vibrato). | Complex envelope; spectrum by FFT over one message period (FM lines equal \|Jₙ(β)\|) |
 | Demodulation | AM through additive white Gaussian noise, a front-end band-pass, then an envelope detector or a coherent (product) detector with a phase-error knob. Settable receiver bandwidth B (default 8 kHz) and a choice of quoting the SNR in the receiver band 2B or the message band 2W, with both shown. Received, detector-output and recovered-vs-original traces; measured output SNR against 2μ²P_m/(1+μ²P_m)·SNR·cos²φ; envelope-detector threshold and overmodulation warnings. Listen: received signal, recovered message, original message, with the receiver running at the audio rate. | Periodic window, exact FFT brick-wall filters, seeded noise |
 | Digital modulation | Gray-coded BPSK, QPSK, 8-PSK, 16-QAM. Constellation cloud with decision boundaries and wrong decisions in red; phase and frequency offset. **Send a message**: type text and follow it from ASCII to bits to symbols, through the channel, and back to (possibly garbled) text. Transmitted I/Q waveforms, an eye diagram with a matched-filter toggle (root-raised-cosine pulses, so students see what the receive filter does), **BER vs E_b/N₀** with theory curves, a simulated point with a 95% bar, and a one-click measured sweep. | Monte Carlo over 24 000 bits; raised-cosine pulses (α = 0.35) |
+| GFSK link | The nRF24L01 / Bluetooth modulation, ported from the EGRE 201 MATLAB demos: a typed message → 8-bit ASCII → NRZ → Gaussian filter (BT) → phase-continuous FM (index h) → noise → quadrature discriminator → bit slicer → received text. A **sample-point slider** moves where in each bit the receiver decides; the discriminator trace marks every sample (wrong ones red, wrong bits shaded) and an eye diagram shows why the edges fail. Spectrum against plain FSK with 99% bandwidths. | Standard Gaussian width σ = √ln2/(2πBT) (−3 dB at BT/T_b); FIR quadrature discriminator |
 | Sampling and aliasing | A tone (or two) sampled at f_s: samples and their sinc reconstruction, the windowed spectrum the ADC reports, the folding diagram, and a spectrogram of a 0 → 20 kHz chirp bouncing off f_s/2. | Whittaker–Shannon interpolation; 1024-point FFT; short-time FFT |
 | About | What each tab shows, how its numbers are computed, every equation (typeset with vendored KaTeX), and what to look for. | |
 
@@ -42,7 +43,7 @@ Open `index.html` through any static server (ES modules do not load from `file:/
 
 ```
 npm run serve          # python3 -m http.server 8000, then open http://localhost:8000
-npm test               # node bench/run.js: 424 checks, about 2.5 s
+npm test               # node bench/run.js: 462 checks, about 2.5 s
 npm run smoke          # headless Chromium through every tab and control (needs playwright)
 ```
 
@@ -57,9 +58,10 @@ npm run smoke          # headless Chromium through every tab and control (needs 
 | `demod.js` | exact filters, noise level before and after the front end, receiver gain cos φ, output SNR against 2μ²P_m/(1+μ²P_m)·SNR, receiver bandwidth and the 2B/2W SNR reference, threshold effect, overmodulation, determinism |
 | `digital.js` | unit energy, Gray coding, text → symbols → text for every scheme, channel offsets, BER simulation against theory, raised-cosine ISI, root-raised-cosine matched filter (zero ISI, noise back to σ²) |
 | `sampling.js` | alias frequency (range, periodicity, mirror), zones, sinc reconstruction, window leakage, chirp spectrogram tracking |
+| `gfsk.js` | Gaussian filter −3 dB at BT/T_b, phase continuity, noiseless round trips for BT 0.3 → ∞, discriminator levels, centre vs edge sampling, spectrum narrowing with BT, determinism |
 | `audio.js` | clip lengths and levels, AM loudness swing (1−μ)/(1+μ), FM constant loudness, receiver clip silent at φ = 90° |
 | `app.js` | link sanitizing (hostile notes, unknown keys, prototype pollution, long values), URL-state helpers, CSV and export names, plot ticks, theme palettes and contrast, KaTeX rendering of every equation, the report link against the issue forms, the tab registry, the page skeleton |
-| `golden.js` | 59 numbers the tabs show at their defaults, frozen in `bench/golden.json` |
+| `golden.js` | 62 numbers the tabs show at their defaults, frozen in `bench/golden.json` |
 
 Options: `--only demod` runs matching sections, `--quiet` prints failures only. If you change a
 number on purpose, re-freeze with `npm run freeze` and say why in the commit.
@@ -68,7 +70,8 @@ number on purpose, re-freeze with `npm run freeze` and say why in the commit.
 button, the Listen buttons, URL round trips, accessible names, CSV and PNG downloads, the report
 link, About-page links, tab switching and reset, keyboard operation, typing in the message box,
 assignment links (including a hostile link that tries to inject markup), dark mode, typeset
-equations, the audio marking, and a 390 px phone layout. Both run in CI before every deploy.
+equations, the audio marking, the GFSK sample-point slider (edge sampling must make more errors
+than centre sampling), the top bar fitting on one line, and a 390 px phone layout. Both run in CI before every deploy.
 
 Open items, including tests still to write, are in `docs/open-items.md`.
 
@@ -100,6 +103,7 @@ core/                   the numerics, no DOM: everything runs under node in the 
   demod.js              the AM link: noise, front-end band-pass, envelope / coherent detector, output SNR
   digital.js            constellations, text <-> bits <-> symbols, channel, decisions, BER theory and simulation, pulse shaping, eye
   sampling.js           alias frequency, Nyquist zone, sinc reconstruction, windows, spectrum in dB, chirp, spectrogram
+  gfsk.js               Gaussian filter, GFSK modulator, quadrature discriminator, bit slicer, spectrum
   audio.js              audio clips built from the same numerics
 bench/
   run.js                the test runner (`npm test`); also parses every module

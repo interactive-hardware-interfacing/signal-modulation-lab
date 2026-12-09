@@ -43,6 +43,18 @@ export const INFO = {
     ],
     look: ['Gray coding: neighbouring points differ by one bit, so a near miss costs one bit.', 'At the same E_b/N₀, 16-QAM carries twice the bits of QPSK and makes far more errors.', 'A frequency offset spins the cloud into a ring: the receiver must track the carrier.'],
   },
+  gfsk: {
+    what: 'A typed message goes out as GFSK (the modulation of the nRF24L01 and Bluetooth), ported from the EGRE 201 MATLAB demos: each character becomes 8 ASCII bits, the ±1 bit stream is smoothed by a Gaussian filter, and the smoothed stream sets the carrier frequency, f_c ± Δf. White noise is added; the receiver recovers the instantaneous frequency and samples each bit at a point the student chooses, deciding 1 above f_c and 0 below.',
+    how: 'The Gaussian filter has σ = √(ln 2)/(2π BT) bit periods, so its response is −3 dB at B = BT/T_b (the bench checks this; note the MATLAB demos used √(ln 2 / 2), a √2 narrower filter). The phase is the running sum of the instantaneous frequency, so the carrier never jumps. The receiver mixes down with cos and −sin at f_c, low-passes (Blackman windowed sinc, cutoff Δf + R_b), takes the phase step between samples, and low-passes the frequency at R_b. Shown scaled: 1 kbit/s on a 5 kHz carrier, 64 samples per bit. The spectrum is a Welch average over 512 random bits.',
+    eqs: [
+      ['Bit stream and Gaussian filter', String.raw`m(t) = \sum_k a_k\, \Pi\!\left(\frac{t - kT_b}{T_b}\right),\ a_k = \pm 1, \qquad h(t) = \frac{1}{\sqrt{2\pi}\,\sigma T_b}\, e^{-t^2 / (2\sigma^2 T_b^2)},\ \ \sigma = \frac{\sqrt{\ln 2}}{2\pi\, BT}`],
+      ['Instantaneous frequency and the transmitted signal', String.raw`f_i(t) = f_c + \Delta f\,(m * h)(t), \qquad s(t) = \cos\!\left(2\pi \int_0^t f_i(\tau)\, d\tau\right)`],
+      ['Modulation index', String.raw`h = \frac{2\Delta f}{R_b} \quad (\text{nRF24L01, Bluetooth: } h \approx 0.32,\ BT = 0.5)`],
+      ['Discriminator', String.raw`\hat f(t) = f_c + \frac{1}{2\pi}\frac{d}{dt}\angle\Big(\operatorname{LPF}\{ r(t)\, e^{-j 2\pi f_c t} \}\Big)`],
+      ['Bit decision at sample point x (0 = bit start, ½ = centre)', String.raw`\hat a_k = \operatorname{sign}\!\big(\hat f((k + x)\,T_b) - f_c\big)`],
+    ],
+    look: ['Moving the sample point toward the bit edge: errors appear first on bits whose neighbour is different.', 'Lower BT: narrower spectrum, but a lone 1 or 0 no longer reaches f_c ± Δf, so the eye closes and the safe sampling window shrinks.', 'Plain FSK: the sharp frequency steps spread the spectrum into wide sidelobes.'],
+  },
   sampling: {
     what: 'A tone (or two) is sampled at f_s. The page shows the samples, the band-limited signal they describe, the spectrum an ADC would report, where any input frequency lands, and a chirp’s spectrogram.',
     how: 'The reconstruction is Whittaker–Shannon (sinc) interpolation of the samples. The spectrum is a 1024-point FFT with the chosen window, scaled so a full-scale sine reads 0 dB. The spectrogram is a 128-point Hann short-time FFT of a linear chirp from 0 to 20 kHz over 1 s.',
@@ -71,7 +83,7 @@ export function renderAbout(tabs, go) {
   const page = el('article', { class: 'about-page' });
   page.append(
     el('h1', { text: 'Signals & Modulation Lab' }),
-    el('p', { text: 'Browser simulations for an introduction to communication systems: analog modulation, demodulation in noise, digital constellations and bit error rate, and sampling. Everything runs in the page; no board is needed. Every view can be shared as a link, and the noise is seeded so a link reproduces exactly what a student saw.' }),
+    el('p', { text: 'Browser simulations for an introduction to communication systems: analog modulation, demodulation in noise, digital constellations and bit error rate, a GFSK link (the nRF24L01 and Bluetooth modulation), and sampling. Everything runs in the page; no board is needed. Every view can be shared as a link, and the noise is seeded so a link reproduces exactly what a student saw.' }),
     el('p', { text: `Build: ${SEMESTER}. Exported files carry this tag in their names.` }),
   );
   for (const t of tabs) {

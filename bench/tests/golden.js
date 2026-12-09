@@ -9,6 +9,8 @@ import * as M from '../../core/modulation.js';
 import { simulateLink } from '../../core/demod.js';
 import * as D from '../../core/digital.js';
 import * as S from '../../core/sampling.js';
+import * as G from '../../core/gfsk.js';
+import { mulberry32 as rngG, gaussian as gaussG } from '../../core/rng.js';
 
 const FILE = join(dirname(fileURLToPath(import.meta.url)), '..', 'golden.json');
 
@@ -34,6 +36,13 @@ export function goldenValues() {
     g[`digital.${s}.ber_theory_10dB`] = D.berTheory(s, 10);
   }
   g['digital.hello_bits'] = D.textToBits('Hello!').length;
+  // GFSK tab defaults: "Hello world!", BT 0.5, h 1, E_b/N0 14 dB, sample at 50 %, seed 1
+  {
+    const p = { spb: 64, Rb: 1000, fc: 5000, df: 500, BT: 0.5 };
+    g['gfsk.default.bit_errors'] = G.link('Hello world!', { ...p, ebN0Db: 14, offset: 0.5, gauss: gaussG(rngG(14)) }).errors;
+    g['gfsk.bw99.bt05'] = G.spectrum(p, { rnd: rngG(5) }).bw99;
+    g['gfsk.bw99.fsk'] = G.spectrum({ ...p, BT: Infinity }, { rnd: rngG(5) }).bw99;
+  }
   // Sampling tab default: 7 kHz at 8 kHz
   g['sampling.alias_7_at_8'] = S.aliasFrequency(7, 8);
   return g;

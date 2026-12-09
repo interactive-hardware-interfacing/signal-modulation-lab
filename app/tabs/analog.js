@@ -16,6 +16,7 @@ export default {
   id: 'analog',
   prefix: 'am', // URL keys: am_*
   title: 'Analog modulation',
+  short: 'Analog',
   lead: 'Put a message on a carrier five ways. Compare what each does to the waveform, the envelope, the spectrum and the instantaneous frequency.',
   cards: [
     { id: 'msg', title: 'Message m(t)' },

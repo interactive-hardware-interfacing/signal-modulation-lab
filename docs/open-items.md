@@ -25,6 +25,27 @@ are marked **decide**.
       sanitized.
 - [x] Dark mode.
 
+## From the EGRE 201 MATLAB demos
+
+Done: the GFSK transmit → channel → discriminator → slicer → text chain (`gfsk_example.m`,
+`gfsk_fm_example.m`, `demodulation_example.m`) is the **GFSK link** tab, with a slider for where
+in each bit the sample is taken. Its Gaussian filter uses the standard σ = √(ln 2)/(2π BT); the
+MATLAB's √(ln 2 / 2) made "BT = 0.5" behave like BT ≈ 0.71 (worth fixing in the .m files too).
+
+Still to bring over:
+
+- [ ] **DSB-SC and SSB through the Demodulation tab** with a coherent receiver, and the
+      received-signal spectrum in dB with noise (`demodulation_example.m`, right column). The
+      spectrum is where AM, DSB-SC and SSB differ most.
+- [ ] **Passband BPSK of the typed message** (carrier × bits) in the Digital tab, next to the
+      baseband I/Q plot (`PSK_example.m`).
+- [ ] **An overview grid**: message, carrier and modulated signal for AM, FM and PSK side by side
+      (`modulation_comparison.m`), as a first tab or a view in the Analog tab.
+- [ ] **A timing-offset slider in the Digital tab** too, so the constellation spreads as the
+      sample moves off the eye's centre (the same idea as the GFSK sample point).
+- [ ] **decide: notation.** The MATLAB uses k_a (AM) and k_f (FM sensitivity); the lab uses μ and
+      β = Δf/f_m. Match the course notation, or show both.
+
 ## 2. Correctness and teaching choices to review
 
 These are deliberate, but an instructor should agree with them before students use the lab.

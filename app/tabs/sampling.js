@@ -14,6 +14,7 @@ export default {
   id: 'sampling',
   prefix: 'sp', // URL keys: sp_*
   title: 'Sampling and aliasing',
+  short: 'Sampling',
   lead: 'Before a receiver can demodulate in software it has to sample. Sample too slowly and a fast signal turns up as a slow one.',
   cards: [
     { id: 'time', title: 'Time domain: the signal, its samples, and what the samples describe', span: 2, aspect: 4.2 },
