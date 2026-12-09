@@ -1,0 +1,130 @@
+// Digital modulation: constellations, Gray coding, text/bit/symbol round trips, the channel,
+// BER theory against simulation, pulse shaping and determinism.
+import * as D from '../../core/digital.js';
+import { mulberry32, gaussian } from '../../core/rng.js';
+
+export function digitalChecks(check, mark) {
+  mark('digital: constellations');
+  for (const s of D.SCHEMES) {
+    const c = D.constellation(s);
+    const es = c.points.reduce((a, [i, q]) => a + i * i + q * q, 0) / c.points.length;
+    check(`${s}: average symbol energy 1`, es, 1, 1e-12);
+    check(`${s}: 2^k points`, c.points.length, 2 ** c.k, 0);
+    check(`${s}: labels unique and k bits long`, new Set(c.labels).size === c.points.length && c.labels.every((l) => l.length === c.k), true);
+    let worst = 0;
+    c.points.forEach((p, a) => {
+      const d = c.points.map((q, b) => (b === a ? Infinity : (p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2));
+      const dmin = Math.min(...d);
+      d.forEach((dd, b) => { if (dd < dmin + 1e-9) { let h = 0; for (let j = 0; j < c.k; j++) if (c.labels[a][j] !== c.labels[b][j]) h++; worst = Math.max(worst, h); } });
+    });
+    check(`${s}: Gray coded (nearest neighbours differ by one bit)`, worst, 1, 0);
+  }
+  {
+    let threw = false; try { D.constellation('64-QAM'); } catch { threw = true; }
+    check('unknown scheme is refused', threw, true);
+  }
+
+  mark('digital: text, bits, symbols');
+  {
+    const bits = D.textToBits('Hi!');
+    check('8 bits per character', bits.length, 24, 0);
+    check('"H" is 01001000', bits.slice(0, 8) === '01001000', true);
+    check('sanitize replaces non-ASCII with ?', D.sanitizeText('é1') === '?1', true);
+    check('sanitize cuts to 12 characters', D.sanitizeText('abcdefghijklmnop').length, 12, 0);
+    check('sanitize handles empty and missing', D.sanitizeText('') === '' && D.sanitizeText(undefined) === '', true);
+    const r = mulberry32(3);
+    for (const s of D.SCHEMES) {
+      const c = D.constellation(s);
+      const text = Array.from({ length: 12 }, () => String.fromCharCode(32 + Math.floor(r() * 95))).join('');
+      const b = D.textToBits(text);
+      const back = D.bitsToBytes(D.symbolsToBits(D.bitsToSymbols(b, c), c)).map((x) => String.fromCharCode(x)).join('');
+      check(`${s}: random text → symbols → text round trip`, back === text, true);
+      const sym = D.bitsToSymbols(b, c);
+      check(`${s}: ⌈96 / k⌉ symbols (padding the last)`, sym.length, Math.ceil(96 / c.k), 0);
+      check(`${s}: no unknown labels`, sym.every((i) => i >= 0), true);
+    }
+  }
+
+  mark('digital: channel and decisions');
+  {
+    const q = D.constellation('QPSK'), g = gaussian(mulberry32(1));
+    const idx = [0, 1, 2, 3];
+    check('no noise: decisions are perfect', D.decide(D.channel(idx, q, { ebN0Db: 200, gauss: g }), q).every((v, i) => v === idx[i]), true);
+    const rx = D.channel(idx, q, { ebN0Db: 200, phaseDeg: 90, gauss: g });
+    check('90° phase offset rotates QPSK symbol 0 onto symbol 1', D.decide(rx, q)[0], 1, 0);
+    const rx2 = D.channel([0, 0, 0, 0, 0], q, { ebN0Db: 200, freqOffset: 0.25, gauss: g });
+    check('frequency offset of 1/4 cycle per symbol walks round the points 0,1,2,3,0', D.decide(rx2, q).join('') === '01230', true);
+    check('noise σ = √(N₀/2), N₀ = 1/(k·E_b/N₀)', D.noiseSigma(q, 10), Math.sqrt(1 / (2 * 10) / 2), 1e-12);
+    // the simulated noise has the variance noiseSigma promises
+    const n = 100000, c1 = D.constellation('BPSK'), rx3 = D.channel(new Array(n).fill(1), c1, { ebN0Db: 3, gauss: gaussian(mulberry32(8)) });
+    let v = 0; for (const [i] of rx3) v += (i - 1) ** 2; v /= n;
+    check('channel noise variance per dimension matches', v, D.noiseSigma(c1, 3) ** 2, 0.02);
+  }
+
+  mark('digital: BER');
+  {
+    for (const s of D.SCHEMES) {
+      const eb = { BPSK: 6, QPSK: 6, '8-PSK': 9, '16-QAM': 9 }[s];
+      const sim = D.simulateBer(s, eb, { nBits: 400000, seed: 11 });
+      check(`${s} at ${eb} dB: simulated BER matches theory`, sim.ber, D.berTheory(s, eb), 0.08);
+      check(`${s}: bit errors ≤ k × symbol errors`, sim.bitErrors <= sim.symErrors * D.constellation(s).k, true);
+    }
+    check('BPSK at 9.6 dB ≈ 1e-5', D.berTheory('BPSK', 9.6), 1e-5, 0.1);
+    check('BPSK and QPSK share a BER curve', D.berTheory('BPSK', 7), D.berTheory('QPSK', 7), 1e-15);
+    let mono = true;
+    for (const s of D.SCHEMES) for (let e = 0; e < 20; e++) if (D.berTheory(s, e + 1) >= D.berTheory(s, e)) mono = false;
+    check('theory BER falls with E_b/N₀', mono, true);
+    check('at 10 dB QPSK has the lowest BER of the four', D.SCHEMES.every((s) => D.berTheory('QPSK', 10) <= D.berTheory(s, 10)), true);
+    const g8 = D.simulateBer('16-QAM', 10, { nBits: 200000, seed: 2 });
+    check('Gray coding: at 10 dB most 16-QAM symbol errors cost one bit', g8.bitErrors / g8.symErrors, 1, 0.06);
+    const off = D.simulateBer('8-PSK', 12, { nBits: 60000, seed: 3, phaseDeg: 15 });
+    check('a phase offset pushes BER above theory', off.ber > 3 * D.berTheory('8-PSK', 12), true);
+    const a = D.simulateBer('QPSK', 6, { seed: 5 }), b = D.simulateBer('QPSK', 6, { seed: 5 });
+    check('same seed, same BER result', a.bitErrors, b.bitErrors, 0);
+  }
+
+  mark('digital: root-raised-cosine and the matched filter');
+  {
+    const a = 0.35, h = D.rrcTaps(16, a, 8);
+    check('RRC taps have unit energy', h.reduce((s, v) => s + v * v, 0), 1, 1e-12);
+    check('RRC peak value 1 − α + 4α/π', D.rootRaisedCosine(0, a), 1 - a + 4 * a / Math.PI, 1e-12);
+    check('RRC continuous at t = 1/(4α)', Math.abs(D.rootRaisedCosine(1 / (4 * a) + 1e-7, a) - D.rootRaisedCosine(1 / (4 * a), a)), 0, 1e-5);
+    check('RRC is even', D.rootRaisedCosine(0.9, a), D.rootRaisedCosine(-0.9, a), 1e-15);
+    // RRC * RRC = RC: zero ISI at the symbol instants (up to the truncation at ±8 symbols)
+    const hh = D.convolveCentred(Float64Array.from({ length: h.length }, (_, i) => (i === (h.length - 1) / 2 ? 1 : 0)), h);
+    const rc = D.convolveCentred(hh, h), c = (h.length - 1) / 2;
+    let isi = 0; for (let k = 1; k <= 6; k++) isi = Math.max(isi, Math.abs(rc[c + 16 * k]), Math.abs(rc[c - 16 * k]));
+    check('RRC ∗ RRC is 1 at t = 0', rc[c], 1, 1e-9);
+    check('RRC ∗ RRC has (almost) no ISI at other instants', isi, 0, 6e-3);
+    check('convolveCentred with a unit impulse returns the input', Math.max(...hh.map((v, i) => Math.abs(v - h[i]))), 0, 1e-15);
+    const cons = D.constellation('QPSK'), r = mulberry32(2);
+    const idx = Array.from({ length: 400 }, () => Math.floor(r() * 4));
+    const clean = D.rrcLink(idx, cons, { ebN0Db: 300, gauss: gaussian(mulberry32(1)) });
+    let worst = 0; for (let s = 20; s < 380; s++) worst = Math.max(worst, Math.abs(clean.mfI[s * 16] - cons.points[idx[s]][0]));
+    check('matched filter output hits each symbol at its instant', worst, 0, 0.01);
+    let v = 0, vr = 0, n = 0;
+    for (let seed = 1; seed <= 4; seed++) {
+      const zero = new Array(400).fill(0);
+      const noisy = D.rrcLink(zero, cons, { ebN0Db: 10, gauss: gaussian(mulberry32(seed)) });
+      const ref = D.rrcLink(zero, cons, { ebN0Db: 300, gauss: gaussian(mulberry32(seed)) });
+      for (let s = 20; s < 380; s += 2) { v += (noisy.mfI[s * 16] - ref.mfI[s * 16]) ** 2; vr += (noisy.rawI[s * 16] - ref.rawI[s * 16]) ** 2; n++; }
+    }
+    check('after the matched filter the noise is the constellation’s σ²', v / n, D.noiseSigma(cons, 10) ** 2, 0.1);
+    check('without it the noise is σ²/h₀² (the whole sampled band)', vr / v, 1 / clean.h0 ** 2, 0.15);
+  }
+
+  mark('digital: pulse shaping');
+  {
+    check('raised cosine: 1 at t = 0', D.raisedCosine(0), 1, 1e-12);
+    let isi = 0; for (let t = 1; t <= 6; t++) isi = Math.max(isi, Math.abs(D.raisedCosine(t, 0.35)), Math.abs(D.raisedCosine(-t, 0.35)));
+    check('raised cosine: zero at other symbol instants (no ISI)', isi, 0, 1e-12);
+    check('raised cosine is even', D.raisedCosine(0.7, 0.35), D.raisedCosine(-0.7, 0.35), 1e-15);
+    check('continuous at t = 1/(2α), α = 0.35', Math.abs(D.raisedCosine(1 / 0.7 + 1e-7, 0.35) - D.raisedCosine(1 / 0.7, 0.35)), 0, 1e-6);
+    const c = D.constellation('16-QAM'), idx = [3, 7, 12, 0, 9, 15, 4, 1];
+    const I = D.shapedBaseband(idx, c, 0, { sps: 16, alpha: 0.35, span: 8 });
+    let err = 0; idx.forEach((s, n) => { err = Math.max(err, Math.abs(I[n * 16] - c.points[s][0])); });
+    check('shaped baseband passes through each symbol at its instant', err, 0, 2e-3);
+    const eye = D.eyeTraces(I, 16, { skip: 1, count: 4 });
+    check('eye traces are two symbols long', eye.every((t) => t.length === 33), true);
+  }
+}

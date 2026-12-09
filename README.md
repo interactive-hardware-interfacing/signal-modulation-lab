@@ -1,0 +1,159 @@
+# signal-modulation-lab
+
+Browser simulations for an introduction to communication systems: what AM, FM and other
+modulated signals look like, how demodulation works in noise, constellations and bit error
+rate, and sampling. One static page with four tabs and an About page. No board is needed;
+everything runs in the page. Served from GitHub Pages; plain ES modules, no build step, no
+dependencies.
+
+Live site: https://interactive-hardware-interfacing.github.io/signal-modulation-lab/
+
+A sibling of [intro-emf-lab](https://github.com/interactive-hardware-interfacing/intro-emf-lab):
+same look, same conventions (share links, semester-tagged exports, bench + smoke test before
+every deploy).
+
+## Tabs
+
+| Tab | What it shows | Method |
+| --- | --- | --- |
+| Analog modulation | AM, DSB-SC, SSB, FM and PM of a sine, two-tone or square message: the message, the modulated wave with its envelope, the line spectrum with the 2W / W / Carson bandwidth, the instantaneous frequency. Sideband power, 98% bandwidth, overmodulation warning. Listen: the same modulation moved into the audio band (AM as tremolo, FM as vibrato). | Complex envelope; spectrum by FFT over one message period (FM lines equal \|Jₙ(β)\|) |
+| Demodulation | AM through additive white Gaussian noise, a front-end band-pass, then an envelope detector or a coherent (product) detector with a phase-error knob. Settable receiver bandwidth B (default 8 kHz) and a choice of quoting the SNR in the receiver band 2B or the message band 2W, with both shown. Received, detector-output and recovered-vs-original traces; measured output SNR against 2μ²P_m/(1+μ²P_m)·SNR·cos²φ; envelope-detector threshold and overmodulation warnings. Listen: received signal, recovered message, original message, with the receiver running at the audio rate. | Periodic window, exact FFT brick-wall filters, seeded noise |
+| Digital modulation | Gray-coded BPSK, QPSK, 8-PSK, 16-QAM. Constellation cloud with decision boundaries and wrong decisions in red; phase and frequency offset. **Send a message**: type text and follow it from ASCII to bits to symbols, through the channel, and back to (possibly garbled) text. Transmitted I/Q waveforms, an eye diagram with a matched-filter toggle (root-raised-cosine pulses, so students see what the receive filter does), **BER vs E_b/N₀** with theory curves, a simulated point with a 95% bar, and a one-click measured sweep. | Monte Carlo over 24 000 bits; raised-cosine pulses (α = 0.35) |
+| Sampling and aliasing | A tone (or two) sampled at f_s: samples and their sinc reconstruction, the windowed spectrum the ADC reports, the folding diagram, and a spectrogram of a 0 → 20 kHz chirp bouncing off f_s/2. | Whittaker–Shannon interpolation; 1024-point FFT; short-time FFT |
+| About | What each tab shows, how its numbers are computed, every equation (typeset with vendored KaTeX), and what to look for. | |
+
+Every view is reproducible from its URL (Share link), noise included: noise is seeded and the
+seed is in the link ("New noise" draws another).
+
+**Assignment links.** Set the controls, open "Assignment link (instructors)" at the bottom of
+the right panel, type a note and copy the link. Students start from exactly that view with your
+note in a banner, and can always go "Back to the starting point". "Lock" also hides the tab bar
+and controls (students can still read, listen and export, and can open the full controls).
+Everything in a link is treated as untrusted (`app/sanitize.js`): only known keys are kept,
+values are length-capped and clamped to the controls' ranges, and the note is plain text with
+control, bidi-override and zero-width characters removed, shown with `textContent` only.
+
+**Dark mode.** The top-bar button switches themes; the choice is remembered in the browser and
+otherwise follows the system setting. It is not part of share or assignment links.
+
+## Running it
+
+Open `index.html` through any static server (ES modules do not load from `file://`):
+
+```
+npm run serve          # python3 -m http.server 8000, then open http://localhost:8000
+npm test               # node bench/run.js: 424 checks, about 2.5 s
+npm run smoke          # headless Chromium through every tab and control (needs playwright)
+```
+
+## Tests
+
+`npm test` runs plain node, no dependencies. Each file in `bench/tests/` covers one part:
+
+| File | What it checks |
+| --- | --- |
+| `special.js` | erfc, Q, Bessel Jₙ against reference values; Σ Jₙ² = 1; FFT (Parseval, inverse); seeded noise statistics |
+| `modulation.js` | AM, DSB-SC, SSB, FM, PM spectra against closed forms (FM lines = \|Jₙ(β)\|), envelopes, instantaneous frequency, bandwidth rules, power bookkeeping, every scheme × message |
+| `demod.js` | exact filters, noise level before and after the front end, receiver gain cos φ, output SNR against 2μ²P_m/(1+μ²P_m)·SNR, receiver bandwidth and the 2B/2W SNR reference, threshold effect, overmodulation, determinism |
+| `digital.js` | unit energy, Gray coding, text → symbols → text for every scheme, channel offsets, BER simulation against theory, raised-cosine ISI, root-raised-cosine matched filter (zero ISI, noise back to σ²) |
+| `sampling.js` | alias frequency (range, periodicity, mirror), zones, sinc reconstruction, window leakage, chirp spectrogram tracking |
+| `audio.js` | clip lengths and levels, AM loudness swing (1−μ)/(1+μ), FM constant loudness, receiver clip silent at φ = 90° |
+| `app.js` | link sanitizing (hostile notes, unknown keys, prototype pollution, long values), URL-state helpers, CSV and export names, plot ticks, theme palettes and contrast, KaTeX rendering of every equation, the report link against the issue forms, the tab registry, the page skeleton |
+| `golden.js` | 59 numbers the tabs show at their defaults, frozen in `bench/golden.json` |
+
+Options: `--only demod` runs matching sections, `--quiet` prints failures only. If you change a
+number on purpose, re-freeze with `npm run freeze` and say why in the commit.
+
+`npm run smoke` drives headless Chromium: every slider to both ends, every toggle, select and
+button, the Listen buttons, URL round trips, accessible names, CSV and PNG downloads, the report
+link, About-page links, tab switching and reset, keyboard operation, typing in the message box,
+assignment links (including a hostile link that tries to inject markup), dark mode, typeset
+equations, the audio marking, and a 390 px phone layout. Both run in CI before every deploy.
+
+Open items, including tests still to write, are in `docs/open-items.md`.
+
+For the smoke test: `npm install --no-save playwright && npx playwright install chromium`, or set
+`CHROME_PATH` to an installed Chrome.
+
+## Layout
+
+```
+index.html              the single page
+app/
+  main.js               boot: builds the Shell from the tab registry
+  shell.js              tab bar, controls panel, plot cards, readouts, listen, try-this, URL state, export
+  plot.js               small canvas plotter: linear/log axes, lines, stems, points, bands, heat map, legend
+  ui.js                 control builders (slider with value, select, segmented buttons, checkbox, text)
+  sanitize.js           the gate for everything in a URL: known keys only, capped values, plain-text notes
+  theme.js              light / dark theme toggle
+  audio.js              Web Audio playback of clips from core/audio.js
+  state.js              URL query string <-> state; CSV and download helpers (semester tag in file names)
+  version.js            the semester tag
+  about.js              the About page: per-tab text and equations (TeX)
+  style.css             same palette and type as intro-emf-lab
+  tabs/                 one module per tab; tabs/index.js is the registry
+core/                   the numerics, no DOM: everything runs under node in the bench
+  special.js            erfc, Q, Bessel Jₙ, radix-2 FFT
+  rng.js                seeded uniform (mulberry32) and Gaussian sources
+  signals.js            messages as sums of cosines: tones, bandwidth W, power, integral, derivative
+  modulation.js         complex envelopes for AM/DSB-SC/SSB/FM/PM, traces, line spectrum, bandwidths
+  demod.js              the AM link: noise, front-end band-pass, envelope / coherent detector, output SNR
+  digital.js            constellations, text <-> bits <-> symbols, channel, decisions, BER theory and simulation, pulse shaping, eye
+  sampling.js           alias frequency, Nyquist zone, sinc reconstruction, windows, spectrum in dB, chirp, spectrogram
+  audio.js              audio clips built from the same numerics
+bench/
+  run.js                the test runner (`npm test`); also parses every module
+  harness.js            check / mark / report
+  tests/                one file per part (see Tests)
+  golden.json           frozen default-view numbers (`npm run freeze`)
+  smoke.mjs             headless-Chromium pass over every tab and control (`npm run smoke`)
+.github/ISSUE_TEMPLATE/  issue forms: bug, wrong result, idea, text fix
+vendor/katex/           KaTeX 0.16.11 (MIT), as in intro-emf-lab
+docs/
+  architecture.md       how a tab plugs into the shell, and how to add one
+  instructor-guide.md   suggested use in class, and which tab answers which question
+  open-items.md         what is left: go-live steps, choices to review, features, tests
+.github/workflows/deploy.yml   bench + smoke, then deploy to Pages
+```
+
+## Conventions worth knowing
+
+- **Demodulation**: the antenna trace carries noise from the whole simulated band, so it looks
+  much worse than the band-passed trace; that contrast is deliberate.
+- **Digital** uses E_s = 1 for every constellation; N₀ = 1 / (k · E_b/N₀).
+- **Demodulation SNR** can be quoted in 2B (pre-detection, the default) or 2W (textbook
+  baseband); the readouts show the same noise in both.
+- **Listening** moves things into the audio band: in the Analog tab the carrier is 880 Hz and
+  the message 4 Hz, and the FM/PM deviation is multiplied by 10 so the vibrato is audible. The
+  page marks this on the button and with a warning badge. In the Demodulation tab the whole
+  receiver runs at the audio sample rate on a carrier of f_s/8, to scale.
+
+## Roadmap
+
+Deferred on purpose, to be built together once these tabs are stable:
+
+- **Superheterodyne / IF mixing**: local oscillator, image frequency, IF filter.
+- **Hardware mode**: real ESP32 ADC samples over Web Serial feeding the same plots (as in the
+  other repos in this organization).
+
+Also possible: an FM discriminator and a PLL in the Demodulation tab, ASK and FSK as time-domain
+warm-ups before the I/Q plane, and microphone input for the spectrogram.
+
+## Reporting problems
+
+Use **Report a problem** in the lab: it opens the bug form with the current share link and build
+tag already filled in. The issue forms in `.github/ISSUE_TEMPLATE/` are:
+
+| Form | For | Label |
+| --- | --- | --- |
+| Something is broken | blank plots, dead controls, audio, page errors | `bug` |
+| A number or plot looks wrong | a readout or curve that disagrees with theory or a measurement | `numerics` |
+| Idea for the lab | new controls, plots, tabs | `enhancement` |
+| Text, wording or teaching content | typos, unclear labels, Try-this questions, About-page equations | `content` |
+
+Each one asks for the share link, so a report reproduces exactly, noise included. Settled
+"looks wrong" reports should end with a new check in `bench/run.js`.
+
+## License
+
+GPL-2.0 (see `LICENSE`), as for the other repositories in this organization.

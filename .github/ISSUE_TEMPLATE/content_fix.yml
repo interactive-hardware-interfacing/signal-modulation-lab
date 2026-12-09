@@ -1,0 +1,35 @@
+name: Text, wording or teaching content
+description: A typo, an unclear label, a "Try this" question that doesn't work, or an equation on the About page.
+title: "[Text] "
+labels: [content]
+body:
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where
+      options:
+        - A control or plot label
+        - A readout or warning
+        - A "Try this" question
+        - The About page (text or equation)
+        - README or docs
+    validations:
+      required: true
+  - type: input
+    id: share_link
+    attributes:
+      label: Share link (if it's in the lab)
+      description: Press "Share link" and paste it here.
+  - type: textarea
+    id: current
+    attributes:
+      label: What it says now
+    validations:
+      required: true
+  - type: textarea
+    id: suggested
+    attributes:
+      label: What it should say
+      description: Or what is confusing about it.
+    validations:
+      required: true

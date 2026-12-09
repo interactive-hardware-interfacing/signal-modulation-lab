@@ -1,0 +1,7 @@
+// Tabs in tab-bar order. Add a tab by importing its module here; nothing else to wire.
+import analog from './analog.js';
+import demod from './demod.js';
+import digital from './digital.js';
+import sampling from './sampling.js';
+
+export const TABS = [analog, demod, digital, sampling];

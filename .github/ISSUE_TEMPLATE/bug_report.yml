@@ -1,0 +1,69 @@
+name: Something is broken
+description: A control does nothing, a plot is blank or garbled, audio doesn't play, the page shows an error.
+title: "[Bug] "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. The quickest fix starts from a **share link**: press **Share link** at the top right of the lab and paste it below. It restores every slider and the exact noise you saw.
+        If a number looks wrong but nothing is broken, use **A number or plot looks wrong** instead.
+  - type: dropdown
+    id: tab
+    attributes:
+      label: Tab
+      options:
+        - Analog modulation
+        - Demodulation
+        - Digital modulation
+        - Sampling and aliasing
+        - About page
+        - Whole page / several tabs
+    validations:
+      required: true
+  - type: input
+    id: share_link
+    attributes:
+      label: Share link
+      description: Press "Share link" in the lab and paste it here.
+      placeholder: https://interactive-hardware-interfacing.github.io/signal-modulation-lab/?tab=...
+    validations:
+      required: true
+  - type: textarea
+    id: what_happened
+    attributes:
+      label: What happened
+      description: What did you do, and what did you see?
+      placeholder: I dragged the E_b/N₀ slider to 0 dB and the BER plot went blank.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and device
+      placeholder: Chrome 131 on Windows 11 laptop / Safari on iPad
+    validations:
+      required: true
+  - type: input
+    id: build
+    attributes:
+      label: Build tag
+      description: Shown at the bottom right of the lab, e.g. spring-2027.
+      placeholder: spring-2027
+  - type: textarea
+    id: console
+    attributes:
+      label: Console errors (optional)
+      description: If you can, open the browser's developer tools (F12), go to Console, and paste any red lines.
+      render: text
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots (optional)
+      description: Drag images here. The lab's "PNG of plots" export works too.

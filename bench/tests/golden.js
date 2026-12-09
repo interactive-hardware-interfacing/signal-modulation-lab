@@ -1,0 +1,54 @@
+// Golden numbers: what the tabs show at their default settings (and a few teaching set-ups),
+// frozen in bench/golden.json. A change here is not necessarily wrong, but it must be on
+// purpose: re-freeze with `npm run freeze` and say why in the commit.
+import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import * as M from '../../core/modulation.js';
+import { simulateLink } from '../../core/demod.js';
+import * as D from '../../core/digital.js';
+import * as S from '../../core/sampling.js';
+
+const FILE = join(dirname(fileURLToPath(import.meta.url)), '..', 'golden.json');
+
+export function goldenValues() {
+  const g = {};
+  const fc = 10000, fm = 1000;
+  for (const s of M.SCHEMES) for (const kind of ['sine', 'two-tone', 'square']) {
+    const k = (M.INDEX[s] ?? { def: 1 }).def, p = M.params(s, k, kind, fm), L = M.spectrumLines(p, fc);
+    g[`analog.${s}.${kind}.rule_bw`] = M.ruleBandwidth(s, k, kind, fm).value;
+    g[`analog.${s}.${kind}.bw98`] = M.occupiedBandwidth(L, fc);
+    g[`analog.${s}.${kind}.lines`] = L.length;
+  }
+  // Demodulation tab defaults: f_m = 1 kHz, f_c = 10 kHz, μ = 0.7, SNR 20 dB, seed 1, readout run
+  for (const receiver of ['envelope', 'coherent']) {
+    const L = simulateLink({ kind: 'sine', fm, fc, mu: 0.7, snrDb: 20, receiver, phiDeg: 0, seed: 1, fs: 65536 * fm / 128, N: 65536 });
+    g[`demod.${receiver}.out_snr_db`] = L.outSnrDb;
+    g[`demod.${receiver}.gain`] = L.gain;
+  }
+  // Digital tab defaults: E_b/N0 10 dB, seed 1 (+17 for the BER run), 24 000 bits
+  for (const s of D.SCHEMES) {
+    const r = D.simulateBer(s, 10, { nBits: 24000, seed: 18 });
+    g[`digital.${s}.ber_errors_10dB`] = r.bitErrors;
+    g[`digital.${s}.ber_theory_10dB`] = D.berTheory(s, 10);
+  }
+  g['digital.hello_bits'] = D.textToBits('Hello!').length;
+  // Sampling tab default: 7 kHz at 8 kHz
+  g['sampling.alias_7_at_8'] = S.aliasFrequency(7, 8);
+  return g;
+}
+
+export function goldenChecks(check, mark, { freeze = false } = {}) {
+  mark('golden numbers');
+  const now = goldenValues();
+  if (freeze || !existsSync(FILE)) {
+    writeFileSync(FILE, JSON.stringify(now, null, 2) + '\n');
+    console.log(`froze ${Object.keys(now).length} values to bench/golden.json`);
+    return;
+  }
+  const want = JSON.parse(readFileSync(FILE, 'utf8'));
+  for (const [k, v] of Object.entries(want)) check(k, now[k], v, v === 0 ? 1e-12 : 1e-9);
+  const added = Object.keys(now).filter((k) => !(k in want));
+  check('no new golden keys left unfrozen', added.length, 0, 0);
+}

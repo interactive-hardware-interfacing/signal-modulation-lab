@@ -1,0 +1,47 @@
+name: Idea for the lab
+description: A new control, plot, readout or tab, or a change to how something is shown.
+title: "[Idea] "
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Start from what students should learn, then the feature. The roadmap in the README lists what is already planned (superheterodyne / IF mixing together with an ESP32 hardware mode; FM discriminator and PLL; ASK and FSK).
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where it would go
+      options:
+        - Analog modulation
+        - Demodulation
+        - Digital modulation
+        - Sampling and aliasing
+        - A new tab
+        - The whole page (sharing, export, layout, audio)
+    validations:
+      required: true
+  - type: textarea
+    id: learn
+    attributes:
+      label: What a student should see or learn
+      placeholder: That a superhet's image frequency lands on the same IF as the wanted station.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What you'd add or change
+      description: Controls, plots, readouts. A sketch or a link to a figure helps.
+    validations:
+      required: true
+  - type: input
+    id: course
+    attributes:
+      label: Course or lab it's for (optional)
+      placeholder: EGRE 3xx, Lab 5
+  - type: checkboxes
+    id: roadmap
+    attributes:
+      label: Roadmap
+      options:
+        - label: This is part of the deferred superheterodyne / hardware-mode work

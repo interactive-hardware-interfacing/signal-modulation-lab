@@ -1,0 +1,15 @@
+{
+  "name": "signal-modulation-lab",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Browser simulations of modulation, demodulation, digital constellations, BER and sampling",
+  "type": "module",
+  "scripts": {
+    "test": "node bench/run.js",
+    "test:quiet": "node bench/run.js --quiet",
+    "freeze": "node bench/run.js --freeze",
+    "smoke": "node bench/smoke.mjs",
+    "serve": "python3 -m http.server 8000"
+  },
+  "license": "GPL-2.0-only"
+}
