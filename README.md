@@ -91,8 +91,6 @@ npm run verify         # independent re-derivation in NumPy/SciPy (needs both) +
   and negative zeros, the time each slider takes to redraw, console errors, the phone layout,
   and hostile assignment links. `SHOTS=folder` also saves light, dark and phone screenshots.
 
-The December 2026 audit and what it changed are in `docs/audit-2026-12.md`.
-
 Options: `--only demod` runs matching sections, `--quiet` prints failures only. If you change a
 number on purpose, re-freeze with `npm run freeze` and say why in the commit.
 
@@ -150,7 +148,6 @@ vendor/katex/           KaTeX 0.16.11 (MIT), as in intro-emf-lab
 docs/
   architecture.md       how a tab plugs into the shell, and how to add one
   instructor-guide.md   suggested use in class, and which tab answers which question
-  open-items.md         what is left: go-live steps, choices to review, features, tests
 .github/workflows/deploy.yml   bench + smoke, then deploy to Pages
 ```
 
