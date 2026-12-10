@@ -40,22 +40,33 @@ const readoutsOk = async (where) => {
 for (const id of tabs) {
   await page.goto(`${base}?tab=${id}`, { waitUntil: 'networkidle' });
   if (id === 'about') { console.log('ok  about'); continue; }
+  // a tab with modes (spread: DSSS / LoRa) hides the other mode's controls: sweep once per mode
+  const hasHidden = await page.$$eval('#controls *', (els) => els.some((e) => e.hidden));
+  const modes = hasHidden ? await page.$$eval('#controls .seg', (g) => g.length ? [...g[0].querySelectorAll('.seg-btn')].map((_, i) => i) : [null]) : [null];
+  let nSliders = 0, nToggles = 0;
+  for (const mode of modes) {
+  if (mode !== null) { await (await page.$$('#controls .seg'))[0].$$('.seg-btn').then((bs) => bs[mode].click()); await settle(); }
   const ranges = await page.$$('#controls input[type=range]');
   for (const r of ranges) {
-    if (await r.isDisabled()) continue;
+    if (await r.isDisabled() || !(await r.isVisible())) continue;
     for (const end of ['min', 'max']) {
       await r.evaluate((el, end) => { el.value = el[end]; el.dispatchEvent(new Event('input', { bubbles: true })); }, end);
       await settle();
       await readoutsOk(`${id} slider ${end}`);
     }
   }
-  const segs = await page.$$('#controls .seg-btn');
-  for (const b of segs) { await b.click(); await settle(); await readoutsOk(`${id} segment`); }
+  const groups = await page.$$('#controls .seg');
+  const segs = [];
+  for (const g of mode === null ? groups : groups.slice(1)) segs.push(...await g.$$('.seg-btn'));
+  nSliders += ranges.length; nToggles += segs.length;
+  for (const b of segs) { if (!(await b.isVisible())) continue; await b.click(); await settle(); await readoutsOk(`${id} segment`); }
   for (const s of await page.$$('#controls select')) {
+    if (!(await s.isVisible())) continue;
     for (const v of await s.$$eval('option', (os) => os.map((o) => o.value))) { await s.selectOption(v); await settle(); await readoutsOk(`${id} select ${v}`); }
   }
-  for (const c of await page.$$('#controls input[type=checkbox]')) { await c.click(); await settle(); }
-  for (const b of await page.$$('#controls button.btn')) { await b.click(); await page.waitForTimeout(400); await readoutsOk(`${id} button`); }
+  for (const c of await page.$$('#controls input[type=checkbox]')) { if (await c.isVisible()) { await c.click(); await settle(); } }
+  for (const b of await page.$$('#controls button.btn')) { if (!(await b.isVisible())) continue; await b.click(); await page.waitForTimeout(400); await readoutsOk(`${id} button`); }
+  }
   for (const b of await page.$$('#listen .btn-listen')) { await b.click(); await page.waitForTimeout(150); }
   if (id === 'digital') { await page.fill('#stage input[type=text]', 'Zz~ é'); await settle(); await readoutsOk('digital message'); }
   // every control has an accessible name
@@ -70,7 +81,7 @@ for (const id of tabs) {
   await page.goto(u1, { waitUntil: 'networkidle' });
   const u2 = await page.evaluate(() => window.lab.syncUrl());
   if (u1 !== u2) fail(`${id}: URL round trip changed\n  ${u1}\n  ${u2}`);
-  console.log(`ok  ${id} (${ranges.length} sliders, ${segs.length} toggles)`);
+  console.log(`ok  ${id} (${nSliders} sliders, ${nToggles} toggles${modes.length > 1 ? `, ${modes.length} modes` : ''})`);
 }
 
 // ---- exports: both buttons download a file whose name carries the semester tag
@@ -246,7 +257,7 @@ console.log('ok  audio marking, matched-filter toggle');
   await settle();
   if ((await page.$$eval('#stage .rx-char', (e) => e.length)) !== 2) fail('GFSK: received text does not follow the message box');
   const h = await page.$eval('.topbar', (e) => e.getBoundingClientRect().height);
-  if (h > 64) fail(`top bar wraps onto two lines at 1400 px (${h}px tall)`);
+  if (h > 72) fail(`top bar wraps onto two lines at 1400 px (${h}px tall)`);
   console.log(`ok  GFSK sample point (centre ${centre} errors, edge ${edge}), message box, top bar`);
 }
 

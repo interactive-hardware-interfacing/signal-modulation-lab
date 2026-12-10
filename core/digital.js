@@ -5,22 +5,53 @@
 import { qfunc } from './special.js';
 import { mulberry32, gaussian } from './rng.js';
 
-export const SCHEMES = ['BPSK', 'QPSK', '8-PSK', '16-QAM'];
+export const SCHEMES = ['BPSK', 'QPSK', '8-PSK', '16-QAM', '64-QAM', '256-QAM', 'OOK', '4-ASK', 'DBPSK', 'π/4-DQPSK', 'O-QPSK'];
+
+/** How the Digital tab groups them, and what each family needs from the receiver. */
+export const FAMILIES = [
+  ['Phase (PSK)', ['BPSK', 'QPSK', '8-PSK']],
+  ['Amplitude and phase (QAM)', ['16-QAM', '64-QAM', '256-QAM']],
+  ['Amplitude only (ASK)', ['OOK', '4-ASK']],
+  ['Differential (no carrier phase needed)', ['DBPSK', 'π/4-DQPSK']],
+  ['Offset (envelope never through zero)', ['O-QPSK']],
+];
 
 const gray = (n) => n ^ (n >> 1);
 const bin = (n, k) => n.toString(2).padStart(k, '0');
 
 /**
  * Constellation with unit average symbol energy.
- * Returns { scheme, k (bits/symbol), points: [[I, Q]], labels: ['00', ...] } where labels are
- * Gray coded: neighbouring points differ in one bit.
+ * Returns { scheme, k (bits/symbol), points: [[I, Q]], labels: ['00', ...], differential, qOffset }
+ * where labels are Gray coded: neighbouring points differ in one bit.
+ *   differential  bits ride on the phase change between symbols, not on the point itself
+ *                 (DBPSK: 0 or 180°; π/4-DQPSK: ±45° or ±135°); points are where the symbols land
+ *   qOffset       O-QPSK: the Q branch is sent half a symbol after the I branch
  */
 export function constellation(scheme) {
   const points = [], labels = [];
-  if (scheme === 'BPSK') {
+  const extra = { differential: false, qOffset: 0 };
+  if (scheme === 'BPSK' || scheme === 'DBPSK') {
     points.push([-1, 0], [1, 0]); labels.push('0', '1');
-  } else if (scheme === 'QPSK' || scheme === '8-PSK') {
-    const M = scheme === 'QPSK' ? 4 : 8, k = Math.log2(M), off = M === 4 ? Math.PI / 4 : 0;
+    if (scheme === 'DBPSK') extra.differential = true;
+  } else if (scheme === 'π/4-DQPSK') {
+    for (let i = 0; i < 8; i++) { const a = 2 * Math.PI * i / 8; points.push([Math.cos(a), Math.sin(a)]); }
+    labels.push('00', '01', '11', '10'); // the four phase changes +45°, +135°, −135°, −45° (Gray)
+    extra.differential = true;
+    return { scheme, k: 2, points, labels, ...extra };
+  } else if (scheme === 'OOK') {
+    points.push([0, 0], [Math.SQRT2, 0]); labels.push('0', '1'); // average energy 1
+  } else if (scheme === '4-ASK') {
+    const a = 1 / Math.sqrt(3.5); // levels 0, a, 2a, 3a: average energy (0+1+4+9)/4 · a² = 1
+    for (let i = 0; i < 4; i++) { points.push([i * a, 0]); labels.push(bin(gray(i), 2)); }
+  } else if (scheme === '64-QAM' || scheme === '256-QAM') {
+    const M = scheme === '64-QAM' ? 64 : 256, L = Math.sqrt(M), h = Math.log2(L), s = Math.sqrt(2 * (M - 1) / 3);
+    for (let a = 0; a < L; a++) for (let b = 0; b < L; b++) {
+      points.push([(2 * a - L + 1) / s, (2 * b - L + 1) / s]);
+      labels.push(bin(gray(a), h) + bin(gray(b), h));
+    }
+  } else if (scheme === 'QPSK' || scheme === '8-PSK' || scheme === 'O-QPSK') {
+    if (scheme === 'O-QPSK') extra.qOffset = 0.5;
+    const M = scheme === '8-PSK' ? 8 : 4, k = Math.log2(M), off = M === 4 ? Math.PI / 4 : 0;
     for (let i = 0; i < M; i++) {
       const a = 2 * Math.PI * i / M + off;
       points.push([Math.cos(a), Math.sin(a)]);
@@ -33,7 +64,7 @@ export function constellation(scheme) {
       labels.push(bin(gray(a), 2) + bin(gray(b), 2));
     }
   } else throw new Error(`unknown scheme ${scheme}`);
-  return { scheme, k: Math.log2(points.length), points, labels };
+  return { scheme, k: Math.log2(points.length), points, labels, ...extra };
 }
 
 /** Printable ASCII only: anything else becomes '?'. Max length `max`. */
@@ -107,10 +138,53 @@ export function decide(rx, cons) {
  */
 export function berTheory(scheme, ebN0Db) {
   const x = Math.pow(10, ebN0Db / 10);
-  if (scheme === 'BPSK' || scheme === 'QPSK') return qfunc(Math.sqrt(2 * x));
+  // coherent, Gray coded; exact for BPSK, QPSK and O-QPSK (the offset does not change the BER)
+  if (scheme === 'BPSK' || scheme === 'QPSK' || scheme === 'O-QPSK') return qfunc(Math.sqrt(2 * x));
   if (scheme === '8-PSK') return (2 / 3) * qfunc(Math.sqrt(6 * x) * Math.sin(Math.PI / 8));
   if (scheme === '16-QAM') return 0.75 * qfunc(Math.sqrt(0.8 * x));
+  // square M-QAM, nearest-neighbour approximation: (4/k)(1 − 1/√M) Q(√(3k/(M−1) · E_b/N₀))
+  if (scheme === '64-QAM' || scheme === '256-QAM') {
+    const M = scheme === '64-QAM' ? 64 : 256, k = Math.log2(M);
+    return (4 / k) * (1 - 1 / Math.sqrt(M)) * qfunc(Math.sqrt(3 * k / (M - 1) * x));
+  }
+  // OOK with the threshold half way, E_b the average energy per bit
+  if (scheme === 'OOK') return qfunc(Math.sqrt(x));
+  // unipolar 4-ASK (levels 0..3a), Gray: (2(M−1)/M)/k · Q(d/2σ) = 0.75 Q(√(E_b/N₀ / 3.5))
+  if (scheme === '4-ASK') return 0.75 * qfunc(Math.sqrt(x / 3.5));
+  // DBPSK with differential detection: exact
+  if (scheme === 'DBPSK') return 0.5 * Math.exp(-x);
+  // π/4-DQPSK with differential detection and Gray coding: exact (Proakis),
+  //   P_b = Q₁(a, b) − ½ I₀(ab) e^{−(a² + b²)/2},  a = √(2x(1 − 1/√2)), b = √(2x(1 + 1/√2))
+  if (scheme === 'π/4-DQPSK') {
+    const a = Math.sqrt(2 * x * (1 - Math.SQRT1_2)), b = Math.sqrt(2 * x * (1 + Math.SQRT1_2));
+    return Math.max(0, marcumQ1(a, b) - 0.5 * besselI0e(a * b) * Math.exp(-((b - a) ** 2) / 2));
+  }
   throw new Error(`unknown scheme ${scheme}`);
+}
+
+/** Exponentially scaled modified Bessel function I₀(z)·e^{−z}, z ≥ 0. */
+export function besselI0e(z) {
+  if (z < 15) {
+    let term = 1, sum = 1;
+    for (let j = 1; j < 200; j++) { term *= (z / 2) ** 2 / (j * j); sum += term; if (term < 1e-17 * sum) break; }
+    return sum * Math.exp(-z);
+  }
+  // asymptotic series
+  let s = 1, t = 1;
+  for (let j = 1; j < 8; j++) { t *= ((2 * j - 1) ** 2) / (8 * z * j); s += t; }
+  return s / Math.sqrt(2 * Math.PI * z);
+}
+
+/**
+ * Marcum Q-function Q₁(a, b) = ∫_b^∞ x e^{−(x² + a²)/2} I₀(ax) dx, by Simpson's rule on the tail
+ * (written with the scaled Bessel function, so nothing overflows), for b ≥ 0.
+ */
+export function marcumQ1(a, b) {
+  const f = (x) => x * Math.exp(-((x - a) ** 2) / 2) * besselI0e(a * x);
+  const lo = b, hi = Math.max(b, a) + 40, n = 4000, h = (hi - lo) / n;
+  let s = f(lo) + f(hi);
+  for (let i = 1; i < n; i++) s += (i % 2 ? 4 : 2) * f(lo + i * h);
+  return Math.min(1, s * h / 3);
 }
 
 /** Monte Carlo BER over random bits. Returns { nBits, bitErrors, ber, nSym, symErrors }. */
@@ -313,5 +387,145 @@ export function passband(idx, cons, { sps = 32, cycles = 3, shape = 'rect', alph
     const w = 2 * Math.PI * cycles * t[j];
     s[j] = I[j] * Math.cos(w) - Q[j] * Math.sin(w);
   }
+  return { t, I, Q, s };
+}
+
+// ---- modems: bits in, transmitted points out; received samples in, bits out ----------------
+// Coherent schemes map each group of k bits to a constellation point. Differential schemes put
+// the bits in the phase change from one symbol to the next, after a reference symbol, so the
+// receiver never needs to know the carrier's absolute phase.
+
+const DQPSK_STEP = { '00': Math.PI / 4, '01': 3 * Math.PI / 4, '11': -3 * Math.PI / 4, '10': -Math.PI / 4 };
+
+/**
+ * Bits → transmitted points [[I, Q]]. Returns { points, bitsPerSymbol: [[start, end]] } where
+ * bitsPerSymbol[n] is the range of bits carried by symbol n (empty for a differential reference).
+ */
+export function encode(bits, cons) {
+  const k = cons.k;
+  let b = bits; while (b.length % k) b += '0';
+  const points = [], spans = [];
+  if (!cons.differential) {
+    for (let i = 0; i < b.length; i += k) { points.push(cons.points[cons.labels.indexOf(b.slice(i, i + k))]); spans.push([i, i + k]); }
+    return { points, spans, nBits: b.length };
+  }
+  let ph = 0;
+  points.push([1, 0]); spans.push([0, 0]); // reference symbol
+  for (let i = 0; i < b.length; i += k) {
+    ph += cons.scheme === 'DBPSK' ? (b[i] === '1' ? Math.PI : 0) : DQPSK_STEP[b.slice(i, i + 2)];
+    points.push([Math.cos(ph), Math.sin(ph)]); spans.push([i, i + k]);
+  }
+  return { points, spans, nBits: b.length };
+}
+
+/** Received samples → bits (nearest point, or the nearest allowed phase change). */
+export function detect(rx, cons) {
+  if (!cons.differential) return symbolsToBits(decide(rx, cons), cons);
+  let out = '';
+  for (let n = 1; n < rx.length; n++) {
+    const [a, b] = rx[n], [c, d] = rx[n - 1];
+    const dphi = Math.atan2(b * c - a * d, a * c + b * d); // angle of r[n]·conj(r[n−1])
+    if (cons.scheme === 'DBPSK') out += Math.abs(dphi) > Math.PI / 2 ? '1' : '0';
+    else {
+      let best = '00', bd = Infinity;
+      for (const [lab, st] of Object.entries(DQPSK_STEP)) { const e = Math.abs(Math.atan2(Math.sin(dphi - st), Math.cos(dphi - st))); if (e < bd) { bd = e; best = lab; } }
+      out += best;
+    }
+  }
+  return out;
+}
+
+/**
+ * The waveform receiver for any list of points: RRC pulses (Q branch delayed by qOffset symbols
+ * for O-QPSK) → phase/frequency offset → white noise → matched filter, sampled at
+ * n·sps + timing·sps (I) and n·sps + (qOffset + timing)·sps (Q). sigma is the noise per dimension.
+ */
+export function receivePoints(points, { sps = 16, alpha = 0.35, span = 8, sigma, phaseDeg = 0, freqOffset = 0, gauss, timing = 0, qOffset = 0 }) {
+  const h = rrcTaps(sps, alpha, span), c = span * sps, qo = Math.round(qOffset * sps);
+  const n = points.length * sps + qo, rI = new Float64Array(n), rQ = new Float64Array(n);
+  points.forEach(([a, b], s) => {
+    const k = s * sps;
+    for (let j = Math.max(0, k - c); j <= Math.min(n - 1, k + c); j++) rI[j] += a * h[j - k + c];
+    const kq = k + qo;
+    for (let j = Math.max(0, kq - c); j <= Math.min(n - 1, kq + c); j++) rQ[j] += b * h[j - kq + c];
+  });
+  for (let j = 0; j < n; j++) {
+    const ang = phaseDeg * Math.PI / 180 + 2 * Math.PI * freqOffset * (j / sps);
+    const co = Math.cos(ang), si = Math.sin(ang), i0 = rI[j], q0 = rQ[j];
+    rI[j] = i0 * co - q0 * si + sigma * gauss();
+    rQ[j] = i0 * si + q0 * co + sigma * gauss();
+  }
+  const mf = (x, i) => { i = Math.min(n - 1, Math.max(0, i)); let y = 0; for (let j = Math.max(0, i - c); j <= Math.min(n - 1, i + c); j++) y += x[j] * h[i - j + c]; return y; };
+  const off = Math.round(timing * sps);
+  return points.map((_, s) => [mf(rI, s * sps + off), mf(rQ, s * sps + qo + off)]);
+}
+
+/** Monte Carlo BER for any scheme through the waveform receiver. */
+export function simulateBerModem(scheme, ebN0Db, { nBits = 24000, timing = 0, phaseDeg = 0, freqOffset = 0, seed = 7, sps = 16 } = {}) {
+  const cons = constellation(scheme), rnd = mulberry32(seed), gauss = gaussian(rnd);
+  let bits = ''; for (let i = 0; i < nBits; i++) bits += rnd() < 0.5 ? '1' : '0';
+  const tx = encode(bits, cons);
+  const rx = receivePoints(tx.points, { sps, sigma: noiseSigma(cons, ebN0Db), phaseDeg, freqOffset, gauss, timing, qOffset: cons.qOffset });
+  const got = detect(rx, cons);
+  // leave out the first and last 8 symbols, where the filter is truncated
+  const skip = 8 * cons.k, from = skip + (cons.differential ? cons.k : 0), to = tx.nBits - skip;
+  let e = 0; for (let i = from; i < to; i++) if (got[i] !== bits[i]) e++;
+  return { nBits: to - from, bitErrors: e, ber: e / (to - from) };
+}
+
+/** RRC-shaped transmitted baseband for a list of points (for the I/Q trajectory). */
+export function shapedPoints(points, { sps = 16, alpha = 0.35, span = 8, qOffset = 0 } = {}) {
+  const h = rrcTaps(sps, alpha, span), c = span * sps, qo = Math.round(qOffset * sps), h0 = h[c];
+  const n = points.length * sps + qo, I = new Float64Array(n), Q = new Float64Array(n);
+  points.forEach(([a, b], s) => {
+    const k = s * sps;
+    for (let j = Math.max(0, k - c); j <= Math.min(n - 1, k + c); j++) I[j] += a * h[j - k + c] / h0;
+    const kq = k + qo;
+    for (let j = Math.max(0, kq - c); j <= Math.min(n - 1, kq + c); j++) Q[j] += b * h[j - kq + c] / h0;
+  });
+  return { I, Q };
+}
+
+/**
+ * The received I branch as a waveform, before and after the matched filter (for the eye
+ * diagram), for any list of points. Same link as receivePoints. raw is divided by the pulse
+ * peak so symbol levels line up with the filtered trace.
+ */
+export function linkWaveform(points, { sps = 16, alpha = 0.35, span = 8, sigma, phaseDeg = 0, freqOffset = 0, gauss, qOffset = 0 }) {
+  const h = rrcTaps(sps, alpha, span), c = span * sps, qo = Math.round(qOffset * sps);
+  const n = points.length * sps + qo, rI = new Float64Array(n), rQ = new Float64Array(n);
+  points.forEach(([a, b], s) => {
+    const k = s * sps, kq = k + qo;
+    for (let j = Math.max(0, k - c); j <= Math.min(n - 1, k + c); j++) rI[j] += a * h[j - k + c];
+    for (let j = Math.max(0, kq - c); j <= Math.min(n - 1, kq + c); j++) rQ[j] += b * h[j - kq + c];
+  });
+  const I = new Float64Array(n);
+  for (let j = 0; j < n; j++) {
+    const ang = phaseDeg * Math.PI / 180 + 2 * Math.PI * freqOffset * (j / sps);
+    I[j] = rI[j] * Math.cos(ang) - rQ[j] * Math.sin(ang) + sigma * gauss();
+    gauss(); // keep the noise stream aligned with receivePoints (one draw for Q)
+  }
+  return { rawI: I.map((v) => v / h[c]), mfI: convolveCentred(I, h) };
+}
+
+/**
+ * Passband s(t) = I cos(2π f_c t) − Q sin(2π f_c t) for a list of points, `cycles` carrier
+ * cycles per symbol; shape 'rect' (as in the EGRE 201 PSK demo) or 'rc' (raised cosine, centred
+ * mid-symbol). O-QPSK's Q branch is delayed by qOffset symbols.
+ */
+export function passbandPoints(points, { sps = 32, cycles = 3, shape = 'rect', alpha = 0.35, qOffset = 0 } = {}) {
+  const n = points.length * sps, I = new Float64Array(n), Q = new Float64Array(n), qo = Math.round(qOffset * sps);
+  points.forEach(([a, b], s) => {
+    if (shape === 'rect') {
+      for (let j = s * sps; j < (s + 1) * sps; j++) I[j] = a;
+      for (let j = s * sps + qo; j < Math.min(n, (s + 1) * sps + qo); j++) Q[j] = b;
+    } else {
+      const ci = s * sps + sps / 2, cq = ci + qo;
+      for (let j = Math.max(0, Math.floor(ci - 4 * sps)); j < Math.min(n, Math.ceil(ci + 4 * sps)); j++) I[j] += a * raisedCosine((j - ci) / sps, alpha);
+      for (let j = Math.max(0, Math.floor(cq - 4 * sps)); j < Math.min(n, Math.ceil(cq + 4 * sps)); j++) Q[j] += b * raisedCosine((j - cq) / sps, alpha);
+    }
+  });
+  const t = new Float64Array(n), s = new Float64Array(n);
+  for (let j = 0; j < n; j++) { t[j] = j / sps; const w = 2 * Math.PI * cycles * t[j]; s[j] = I[j] * Math.cos(w) - Q[j] * Math.sin(w); }
   return { t, I, Q, s };
 }

@@ -5,7 +5,7 @@ import { mulberry32, gaussian } from '../../core/rng.js';
 
 export function digitalChecks(check, mark) {
   mark('digital: constellations');
-  for (const s of D.SCHEMES) {
+  for (const s of D.SCHEMES.filter((x) => !D.constellation(x).differential)) {
     const c = D.constellation(s);
     const es = c.points.reduce((a, [i, q]) => a + i * i + q * q, 0) / c.points.length;
     check(`${s}: average symbol energy 1`, es, 1, 1e-12);
@@ -20,7 +20,7 @@ export function digitalChecks(check, mark) {
     check(`${s}: Gray coded (nearest neighbours differ by one bit)`, worst, 1, 0);
   }
   {
-    let threw = false; try { D.constellation('64-QAM'); } catch { threw = true; }
+    let threw = false; try { D.constellation('1024-QAM'); } catch { threw = true; }
     check('unknown scheme is refused', threw, true);
   }
 
@@ -33,7 +33,7 @@ export function digitalChecks(check, mark) {
     check('sanitize cuts to 12 characters', D.sanitizeText('abcdefghijklmnop').length, 12, 0);
     check('sanitize handles empty and missing', D.sanitizeText('') === '' && D.sanitizeText(undefined) === '', true);
     const r = mulberry32(3);
-    for (const s of D.SCHEMES) {
+    for (const s of D.SCHEMES.filter((x) => !D.constellation(x).differential)) {
       const c = D.constellation(s);
       const text = Array.from({ length: 12 }, () => String.fromCharCode(32 + Math.floor(r() * 95))).join('');
       const b = D.textToBits(text);
@@ -63,7 +63,7 @@ export function digitalChecks(check, mark) {
 
   mark('digital: BER');
   {
-    for (const s of D.SCHEMES) {
+    for (const s of ['BPSK', 'QPSK', '8-PSK', '16-QAM']) {
       const eb = { BPSK: 6, QPSK: 6, '8-PSK': 9, '16-QAM': 9 }[s];
       const sim = D.simulateBer(s, eb, { nBits: 400000, seed: 11 });
       check(`${s} at ${eb} dB: simulated BER matches theory`, sim.ber, D.berTheory(s, eb), 0.08);
@@ -129,6 +129,42 @@ export function digitalChecks(check, mark) {
     check('BER rises as the sample moves off the eye’s centre', bers.every((b, i) => i === 0 || b >= bers[i - 1]) && bers[3] > 20 * Math.max(bers[0], 1e-5), true);
     const m = D.simulateBerWaveform('8-PSK', 8, { nBits: 9000, seed: 1, timing: -0.2 }), p = D.simulateBerWaveform('8-PSK', 8, { nBits: 9000, seed: 1, timing: 0.2 });
     check('early and late sampling hurt about equally (±0.2 symbol)', m.ber / p.ber, 1, 0.5);
+  }
+
+  mark('digital: the added schemes (modem layer)');
+  {
+    for (const s of ['64-QAM', '256-QAM', 'OOK', '4-ASK']) {
+      const c = D.constellation(s);
+      const es = c.points.reduce((a, [i, q]) => a + i * i + q * q, 0) / c.points.length;
+      check(`${s}: average symbol energy 1`, es, 1, 1e-12);
+    }
+    const eb = { BPSK: 6, QPSK: 6, '8-PSK': 9, '16-QAM': 9, '64-QAM': 14, '256-QAM': 18, OOK: 9, '4-ASK': 14, DBPSK: 7, 'π/4-DQPSK': 9, 'O-QPSK': 6 };
+    for (const s of D.SCHEMES) {
+      let e = 0, n = 0;
+      for (let seed = 1; seed <= 3; seed++) { const r = D.simulateBerModem(s, eb[s], { nBits: 60000, seed }); e += r.bitErrors; n += r.nBits; }
+      const approx = ['64-QAM', '256-QAM', '8-PSK', '4-ASK', '16-QAM'].includes(s);
+      check(`${s} at ${eb[s]} dB: waveform modem BER matches theory${approx ? ' (nearest-neighbour approx.)' : ' (exact)'}`, e / n, D.berTheory(s, eb[s]), approx ? 0.2 : 0.15);
+    }
+    check('Marcum Q₁(0, b) = e^{−b²/2}', D.marcumQ1(0, 1.5), Math.exp(-1.125), 1e-7);
+    check('Marcum Q₁(a, 0) = 1', D.marcumQ1(2, 0), 1, 1e-6);
+    check('I₀e(0) = 1, I₀e(20) by the asymptotic series', D.besselI0e(0) + Math.abs(D.besselI0e(20) - 0.0897803119), 1, 1e-7);
+    check('DBPSK BER is ½ e^{−E_b/N₀}', D.berTheory('DBPSK', 10), 0.5 * Math.exp(-10), 1e-12);
+    check('π/4-DQPSK costs about 2.3 dB against QPSK at 10⁻⁵', (() => { let a = 0, b = 0; for (let x = 0; x < 20; x += 0.01) { if (!a && D.berTheory('QPSK', x) < 1e-5) a = x; if (!b && D.berTheory('π/4-DQPSK', x) < 1e-5) b = x; } return b - a; })(), 2.3, 0.15);
+    for (const s of ['DBPSK', 'π/4-DQPSK', 'O-QPSK', '256-QAM', 'OOK']) {
+      const c = D.constellation(s), bits = D.textToBits('Mod!');
+      check(`${s}: text → points → bits round trip`, D.detect(D.encode(bits, c).points, c).slice(0, bits.length) === bits, true);
+    }
+    const rot = (pts, deg) => pts.map(([a, b]) => { const r = deg * Math.PI / 180; return [a * Math.cos(r) - b * Math.sin(r), a * Math.sin(r) + b * Math.cos(r)]; });
+    const bits = D.textToBits('Differential');
+    for (const s of ['DBPSK', 'π/4-DQPSK']) { const c = D.constellation(s); check(`${s}: a 70° carrier phase offset changes nothing`, D.detect(rot(D.encode(bits, c).points, 70), c).slice(0, bits.length) === bits, true); }
+    const q = D.constellation('QPSK');
+    check('…while coherent QPSK breaks at 70°', D.detect(rot(D.encode(bits, q).points, 70), q).slice(0, bits.length) !== bits, true);
+    const env = (s) => { const c = D.constellation(s), r = mulberry32(5); let b = ''; for (let i = 0; i < 400; i++) b += r() < 0.5 ? '1' : '0'; const sp = D.shapedPoints(D.encode(b, c).points, { qOffset: c.qOffset }); let mn = Infinity, ms = 0; for (let j = 300; j < sp.I.length - 300; j++) { const v = Math.hypot(sp.I[j], sp.Q[j]); mn = Math.min(mn, v); ms += v * v; } return mn / Math.sqrt(ms / (sp.I.length - 600)); };
+    const eq = env('QPSK'), eo = env('O-QPSK'), ed = env('π/4-DQPSK');
+    check('envelope: QPSK passes (almost) through zero', eq < 0.1, true);
+    check('envelope: O-QPSK and π/4-DQPSK keep well away from zero', eo > 0.3 && ed > 0.15, true);
+    const pb = D.passbandPoints(D.encode('1100', D.constellation('O-QPSK')).points, { qOffset: 0.5 });
+    check('O-QPSK passband: Q starts half a symbol after I', pb.Q.slice(0, 16).every((v) => v === 0) && pb.I[0] !== 0, true);
   }
 
   mark('digital: passband signal');

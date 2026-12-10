@@ -14,6 +14,7 @@ const kHz = 1000;
 
 export default {
   id: 'analog',
+  group: 'Analog',
   prefix: 'am', // URL keys: am_*
   title: 'Analog modulation',
   short: 'Analog',

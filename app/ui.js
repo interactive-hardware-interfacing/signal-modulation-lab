@@ -43,6 +43,22 @@ export function select(label, options, value, onChange) {
   return wrap;
 }
 
+/** Labelled <select> with option groups. groups: [[groupLabel, [[value, text], ...]], ...]. */
+export function selectGrouped(label, groups, value, onChange) {
+  const id = `ctl-${++uid}`;
+  const s = el('select', { id });
+  for (const [g, opts] of groups) {
+    const og = el('optgroup', { label: g });
+    for (const [v, t] of opts) og.append(el('option', { value: v, text: t }));
+    s.append(og);
+  }
+  s.value = value;
+  s.addEventListener('change', () => onChange?.(s.value));
+  const wrap = el('div', { class: 'ctl' }, el('label', { for: id, text: label }), s);
+  wrap.input = s;
+  return wrap;
+}
+
 /** A row of toggle buttons, one selected. options: [[value, text]]. */
 export function segmented(label, options, value, onChange, { cols } = {}) {
   const group = el('div', { class: 'seg', role: 'group', 'aria-label': label });

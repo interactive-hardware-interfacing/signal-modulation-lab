@@ -52,17 +52,22 @@ export const INFO = {
     look: ['A phase error φ scales the coherent output by cos φ: it vanishes at 90°.', 'The envelope detector matches the coherent one at high SNR and falls apart below a threshold.', 'The signal at the antenna looks hopeless at 10 dB because it carries noise from the whole simulated band; the front-end filter keeps only 2B of it.'],
   },
   digital: {
-    what: 'Bits are grouped into symbols and mapped to Gray-coded points of BPSK, QPSK, 8-PSK or 16-QAM (unit average energy). The channel rotates each symbol by a phase and frequency offset and adds complex Gaussian noise; the receiver picks the nearest point.',
+    what: 'Bits are grouped into symbols and mapped to Gray-coded points (unit average energy) of one of eleven schemes in four families: phase (BPSK, QPSK, 8-PSK), amplitude and phase (16-, 64- and 256-QAM), amplitude only (OOK and 4-ASK, the simplest radios and remote keyfobs), and constant-envelope or differential (DBPSK and π/4-DQPSK, which need no carrier phase; O-QPSK, the Zigbee modulation, which delays Q by half a symbol so the envelope never passes through zero). The channel rotates each symbol by a phase and frequency offset and adds complex Gaussian noise; the receiver picks the nearest point (for the differential schemes: the nearest phase change).',
     how: 'Every decision (the cloud, the message, the BER) goes through the waveform: root-raised-cosine pulses, the channel, white noise on every sample, and the matched filter, sampled at the chosen instant (0 = the centre of the eye); away from 0 the neighbouring symbols leak in. The passband plot multiplies I and Q by the carrier, with rectangular pulses as in the EGRE 201 PSK demo or raised-cosine pulses. The cloud shows 400 random symbols. The BER point is a Monte Carlo run of 12 000 bits through the same waveform receiver with a 95% error bar (with zero errors, the bar is the rule-of-three upper bound 3/N). “Measure the whole BER curve” runs 60 000 bits at every dB from 0 to 16. The I/Q plot shows raised-cosine pulses (roll-off 0.35). The eye diagram sends root-raised-cosine pulses through the channel with white noise on every sample; with the matched filter on, the receiver applies the same root-raised-cosine, so the pair is a raised cosine (no inter-symbol interference at the sampling instants) and the noise at each instant is exactly the σ the constellation uses. With it off you see the raw waveform: a little ISI and the noise of the whole sampled band.',
     eqs: [
       ['Energy and noise', String.raw`E_s = 1, \quad E_b = \frac{E_s}{k}, \quad N_0 = \frac{1}{k\,(E_b/N_0)}, \quad \sigma = \sqrt{N_0/2}\ \text{per dimension}`],
       ['BPSK and QPSK (exact)', String.raw`P_b = Q\!\left(\sqrt{2E_b/N_0}\right)`],
       ['8-PSK (nearest-neighbour approximation)', String.raw`P_b \approx \tfrac{2}{3}\, Q\!\left(\sqrt{6E_b/N_0}\,\sin\tfrac{\pi}{8}\right)`],
       ['16-QAM (nearest-neighbour approximation)', String.raw`P_b \approx \tfrac{3}{4}\, Q\!\left(\sqrt{0.8\,E_b/N_0}\right)`],
+      ['Square M-QAM, k = log₂M bits (nearest-neighbour approximation; 64- and 256-QAM simulate 7–10% above it at moderate E_b/N₀)', String.raw`P_b \approx \frac{4}{k}\left(1 - \frac{1}{\sqrt M}\right) Q\!\left(\sqrt{\frac{3k}{M-1}\,\frac{E_b}{N_0}}\right)`],
+      ['OOK and unipolar 4-ASK (threshold half way, E_b = average energy per bit)', String.raw`P_b^{\text{OOK}} = Q\!\left(\sqrt{E_b/N_0}\right), \qquad P_b^{\text{4-ASK}} \approx \tfrac{3}{4}\, Q\!\left(\sqrt{\tfrac{E_b/N_0}{3.5}}\right)`],
+      ['DBPSK (exact, differentially coherent detection)', String.raw`P_b = \tfrac{1}{2}\, e^{-E_b/N_0}`],
+      ['π/4-DQPSK (exact, Gray coded; Q₁ is the Marcum Q function)', String.raw`P_b = Q_1(a, b) - \tfrac{1}{2} I_0(ab)\, e^{-(a^2+b^2)/2}, \quad a, b = \sqrt{2\tfrac{E_b}{N_0}\left(1 \mp \tfrac{1}{\sqrt2}\right)}`],
+      ['O-QPSK (exact: the half-symbol delay changes the envelope, not the error rate)', String.raw`P_b = Q\!\left(\sqrt{2E_b/N_0}\right)`],
       ['Gaussian tail', String.raw`Q(z) = \tfrac{1}{2}\operatorname{erfc}\!\left(z/\sqrt{2}\right)`],
       ['Root-raised-cosine pulse (transmit and matched receive filter)', String.raw`h(t) = \frac{\sin\big(\pi t(1-\alpha)\big) + 4\alpha t\cos\big(\pi t(1+\alpha)\big)}{\pi t\big(1 - (4\alpha t)^2\big)}, \quad t \text{ in symbols}`],
     ],
-    look: ['Gray coding: neighbouring points differ by one bit, so a near miss costs one bit.', 'At the same E_b/N₀, 16-QAM carries twice the bits of QPSK and makes far more errors.', 'A frequency offset spins the cloud into a ring: the receiver must track the carrier.'],
+    look: ['Gray coding: neighbouring points differ by one bit, so a near miss costs one bit.', 'At the same E_b/N₀, 16-QAM carries twice the bits of QPSK and makes far more errors; each step to 64- and 256-QAM costs roughly another 4 dB.', 'A frequency offset spins the cloud into a ring: the receiver must track the carrier. DBPSK and π/4-DQPSK shrug off a fixed phase offset and pay about 1 and 2.3 dB for it.', 'The I/Q trajectory: QPSK passes through the origin, O-QPSK and π/4-DQPSK go round it (kinder to a power amplifier).'],
   },
   gfsk: {
     what: 'A typed message goes out as GFSK (the modulation of the nRF24L01 and Bluetooth), ported from the EGRE 201 MATLAB demos: each character becomes 8 ASCII bits, the ±1 bit stream is smoothed by a Gaussian filter, and the smoothed stream sets the carrier frequency, f_c ± Δf. White noise is added; the receiver recovers the instantaneous frequency and samples each bit at a point the student chooses, deciding 1 above f_c and 0 below.',
@@ -70,11 +75,36 @@ export const INFO = {
     eqs: [
       ['Bit stream and Gaussian filter', String.raw`m(t) = \sum_k a_k\, \Pi\!\left(\frac{t - kT_b}{T_b}\right),\ a_k = \pm 1, \qquad h(t) = \frac{1}{\sqrt{2\pi}\,\sigma T_b}\, e^{-t^2 / (2\sigma^2 T_b^2)},\ \ \sigma = \frac{\sqrt{\ln 2}}{2\pi\, BT}`],
       ['Instantaneous frequency and the transmitted signal', String.raw`f_i(t) = f_c + \Delta f\,(m * h)(t), \qquad s(t) = \cos\!\left(2\pi \int_0^t f_i(\tau)\, d\tau\right)`],
-      ['Modulation index', String.raw`h = \frac{2\Delta f}{R_b} \quad (\text{nRF24L01, Bluetooth: } h \approx 0.32,\ BT = 0.5)`],
+      ['Modulation index (presets: nRF24L01 h = 0.32, BT = 0.5; Bluetooth LE h = 0.5, BT = 0.5; GSM’s GMSK h = 0.5, BT = 0.3; MSK h = 0.5 without a filter)', String.raw`h = \frac{2\Delta f}{R_b}, \qquad h = \tfrac{1}{2}\ \text{(MSK): the smallest spacing at which the two tones stay orthogonal}`],
       ['Discriminator', String.raw`\hat f(t) = f_c + \frac{1}{2\pi}\frac{d}{dt}\angle\Big(\operatorname{LPF}\{ r(t)\, e^{-j 2\pi f_c t} \}\Big)`],
       ['Bit decision at sample point x (0 = bit start, ½ = centre)', String.raw`\hat a_k = \operatorname{sign}\!\big(\hat f((k + x)\,T_b) - f_c\big)`],
     ],
-    look: ['Moving the sample point toward the bit edge: errors appear first on bits whose neighbour is different.', 'Lower BT: narrower spectrum, but a lone 1 or 0 no longer reaches f_c ± Δf, so the eye closes and the safe sampling window shrinks.', 'Plain FSK: the sharp frequency steps spread the spectrum into wide sidelobes.'],
+    look: ['Moving the sample point toward the bit edge: errors appear first on bits whose neighbour is different.', 'Lower BT: narrower spectrum, but a lone 1 or 0 no longer reaches f_c ± Δf, so the eye closes and the safe sampling window shrinks.', 'Plain FSK: the sharp frequency steps spread the spectrum into wide sidelobes.', 'MSK and GMSK: h = ½ makes the phase move exactly ±90° per bit; the Gaussian filter (GMSK) then trims the sidelobes.'],
+  },
+  ofdm: {
+    what: 'OFDM, the modulation of Wi-Fi, LTE and 5G, sends many slow QAM symbols side by side on N subcarriers instead of one fast stream. A typed message fills the subcarriers; an inverse FFT turns them into one time-domain OFDM symbol; a cyclic prefix (a copy of the last L samples) goes in front. The channel adds an echo (a second path, delayed and scaled) and white noise. The receiver drops the prefix, takes the FFT, divides each subcarrier by its channel estimate, and decides.',
+    how: 'Complex baseband, N = 16–64 subcarriers with DC and N/2 left empty, FFTs scaled by 1/√N so power is the same in time and frequency. The first OFDM symbol is a known preamble; the receiver estimates Ĥ[k] = Y[k]/X[k] from it, as Wi-Fi does from its training fields. “Ideal” uses the true H[k] instead; “none” skips the equalizer. E_b/N₀ counts only the data subcarriers; the prefix and preamble overheads are not charged. The bench checks that the subcarriers are orthogonal, that the preamble estimate is exact without noise, and that BER with ideal equalization matches single-carrier theory.',
+    eqs: [
+      ['One OFDM symbol (inverse FFT of the subcarrier points)', String.raw`x[n] = \frac{1}{\sqrt N} \sum_{k=0}^{N-1} X[k]\, e^{\,j 2\pi k n / N}, \quad n = 0, \dots, N-1`],
+      ['Two-path channel and its frequency response', String.raw`h[n] = \delta[n] + g\,\delta[n-d] \quad\Rightarrow\quad H[k] = 1 + g\, e^{-j 2\pi k d / N}`],
+      ['With the cyclic prefix (d ≤ L), each subcarrier sees one multiplication', String.raw`Y[k] = H[k]\, X[k] + W[k], \qquad \hat X[k] = \frac{Y[k]}{\hat H[k]}`],
+      ['Channel estimate from the preamble P[k]', String.raw`\hat H[k] = \frac{Y_{\text{pre}}[k]}{P[k]}`],
+      ['Subcarrier spacing and symbol time', String.raw`\Delta f = \frac{f_s}{N}, \qquad T_{\text{sym}} = \frac{N + L}{f_s}`],
+    ],
+    look: ['Subcarriers near a notch of |H[k]| (where the echo cancels the direct path) come out noisiest after the equalizer.', 'Make the echo longer than the prefix: the constellation smears even with no noise, and no equalizer can fix it.', 'The estimated equalizer does worse than ideal: one noisy preamble is all the receiver knows about the channel.'],
+  },
+  spread: {
+    what: 'Spread spectrum spends far more bandwidth than the data needs, on purpose. DSSS (802.11b Wi-Fi, GPS) multiplies each bit by a fast ±1 code of N_c chips; the receiver multiplies by the same code again and sums over the bit, which collapses the signal back to the narrow band and spreads a narrowband jammer out over the wide one. LoRa sends each symbol as a chirp, a sweep across the band starting at a frequency set by the symbol value; the receiver multiplies by a down-chirp and takes an FFT, so a whole symbol’s energy lands in one bin, and decodes signals well below the noise.',
+    how: 'DSSS: Barker-11 (802.11b) or a maximal-length sequence (7, 15, 31 or 63 chips) from a linear feedback shift register, BPSK, a few samples per chip, a sine jammer at a chosen offset and J/S, and a correlate-and-sum receiver. The theory curve treats the jammer as extra Gaussian noise reduced by N_c, which holds when the jammer is narrow and the code long. LoRa: one complex sample per chip, 2^SF chips per symbol, SF 7–10, plain binary mapping (real LoRa adds Gray coding, interleaving and forward error correction). SNR is quoted in the whole band, as LoRa data sheets do. The symbol-error curves are Monte Carlo.',
+    eqs: [
+      ['DSSS transmit and despread', String.raw`s(t) = b_k\, c(t), \quad c(t) = \pm 1 \text{ chips at } R_c = N_c R_b, \qquad \hat b_k = \operatorname{sign}\!\int_{kT_b}^{(k+1)T_b} r(t)\, c(t)\, dt`],
+      ['Processing gain', String.raw`G_p = \frac{R_c}{R_b} = N_c \qquad (11 \text{ chips} \approx 10.4\ \text{dB},\ 63 \approx 18\ \text{dB})`],
+      ['Jammer treated as noise after despreading', String.raw`P_b \approx Q\!\left(\sqrt{\frac{2}{N_0/E_b + (J/S)/N_c}}\right)`],
+      ['m-sequence autocorrelation (period N)', String.raw`R[\tau] = \begin{cases} N, & \tau = 0 \\ -1, & \tau \neq 0 \end{cases}`],
+      ['LoRa symbol s as a chirp of M = 2^SF chips', String.raw`x_s[n] = \exp\!\left( j 2\pi \left( \frac{n^2}{2M} + \Big(\frac{s}{M} - \frac12\Big) n \right) \right), \quad n = 0, \dots, M-1`],
+      ['Dechirp and FFT: the peak bin is the symbol', String.raw`\hat s = \arg\max_k \left| \sum_{n} x_s[n]\, x_0^*[n]\, e^{-j 2\pi k n / M} \right|`],
+    ],
+    look: ['With the jammer on, the received text is ruined without spreading and clean with it, at the same J/S.', 'With white noise only, spreading gives nothing back: the BER curves overlap.', 'Each SF step doubles the symbol time and buys about 2.5 dB of sensitivity.'],
   },
   sampling: {
     what: 'A tone (or two) is sampled at f_s. The page shows the samples, the band-limited signal they describe, the spectrum an ADC would report, where any input frequency lands, and a chirp’s spectrogram.',
@@ -104,7 +134,7 @@ export function renderAbout(tabs, go) {
   const page = el('article', { class: 'about-page' });
   page.append(
     el('h1', { text: 'Signals & Modulation Lab' }),
-    el('p', { text: 'Browser simulations for an introduction to communication systems: analog modulation, demodulation in noise, digital constellations and bit error rate, a GFSK link (the nRF24L01 and Bluetooth modulation), and sampling. Everything runs in the page; no board is needed. Every view can be shared as a link, and the noise is seeded so a link reproduces exactly what a student saw.' }),
+    el('p', { text: 'Browser simulations for an introduction to communication systems: analog modulation, demodulation in noise, digital constellations and bit error rate, a GFSK link (the nRF24L01 and Bluetooth modulation), OFDM, spread spectrum (DSSS and LoRa), sampling and the FFT. Everything runs in the page; no board is needed. Every view can be shared as a link, and the noise is seeded so a link reproduces exactly what a student saw.' }),
     el('p', { text: `Build: ${SEMESTER}. Exported files carry this tag in their names.` }),
   );
   for (const t of tabs) {

@@ -6,5 +6,7 @@ import digital from './digital.js';
 import gfsk from './gfsk.js';
 import sampling from './sampling.js';
 import fft from './fft.js';
+import ofdm from './ofdm.js';
+import spread from './spread.js';
 
-export const TABS = [overview, analog, demod, digital, gfsk, sampling, fft];
+export const TABS = [overview, analog, demod, digital, gfsk, ofdm, spread, sampling, fft];

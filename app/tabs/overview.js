@@ -18,6 +18,7 @@ export function sanitizeBits(v) {
 
 export default {
   id: 'overview',
+  group: 'Analog',
   prefix: 'ov', // URL keys: ov_*
   title: 'Overview: AM, FM and PSK',
   short: 'Overview',

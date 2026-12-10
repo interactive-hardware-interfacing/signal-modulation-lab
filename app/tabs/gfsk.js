@@ -12,8 +12,18 @@ import { COLORS } from '../plot.js';
 // Scaled so the waveform is visible: 1 kbit/s on a 5 kHz carrier, 64 samples per bit.
 const RB = 1000, FC = 5000, SPB = 64;
 
+/** Real radios, as (h, BT); BT = null means no Gaussian filter. MSK is FSK with h = ½. */
+export const PRESETS = [
+  ['nRF24L01', 'nRF24L01: h 0.32, BT 0.5', 0.32, 0.5],
+  ['ble', 'Bluetooth LE: h 0.5, BT 0.5', 0.5, 0.5],
+  ['gmsk', 'GMSK (GSM phones): h 0.5, BT 0.3', 0.5, 0.3],
+  ['msk', 'MSK: h 0.5, no filter', 0.5, null],
+  ['fsk', 'Wide FSK: h 1, no filter', 1, null],
+];
+
 export default {
   id: 'gfsk',
+  group: 'Digital',
   prefix: 'gf', // URL keys: gf_*
   title: 'GFSK link',
   short: 'GFSK',
@@ -32,6 +42,7 @@ export default {
     'Tick "plain FSK". Compare the spectrum with GFSK: which would you rather put next to someone else’s channel on a crowded 2.4 GHz band?',
     'At 10 dB, compare the received text with the sample point at 50% and at 15%.',
     'Lower the modulation index h. What happens to the gap between the "1" and "0" frequencies, and to the errors at the same E_b/N₀?',
+    'Press MSK, then GMSK. MSK is FSK with h = ½, the smallest spacing at which the two tones stay orthogonal over a bit; GMSK adds the Gaussian filter. Compare their spectra.',
   ],
 
   init(shell, st) {
@@ -54,12 +65,23 @@ export default {
     this.btCtl = slider('Gaussian filter BT', this.bt, { min: 0.15, max: 2, step: 0.05, fmt: (v) => (+v).toFixed(2), onInput: (v) => { this.bt = v; shell.update(); }, hint: 'Lower BT: more smoothing, narrower spectrum, more overlap between neighbouring bits. nRF24L01 and Bluetooth use 0.5.' });
     this.btCtl.setDisabled(this.fsk);
     c.append(this.btCtl);
-    c.append(checkbox('Plain FSK (no Gaussian filter)', this.fsk, (v) => { this.fsk = v; this.btCtl.setDisabled(v); shell.update(); }));
-    c.append(slider('Modulation index h = 2Δf / R_b', this.h, { min: 0.2, max: 2, step: 0.05, fmt: (v) => `${(+v).toFixed(2)} (Δf = ${Math.round(v * RB / 2)} Hz)`, onInput: (v) => { this.h = v; shell.update(); } }));
+    this.fskCtl = checkbox('Plain FSK (no Gaussian filter)', this.fsk, (v) => { this.fsk = v; this.btCtl.setDisabled(v); shell.update(); });
+    c.append(this.fskCtl);
+    this.hCtl = slider('Modulation index h = 2Δf / R_b', this.h, { min: 0.2, max: 2, step: 0.01, fmt: (v) => `${(+v).toFixed(2)} (Δf = ${Math.round(v * RB / 2)} Hz)`, onInput: (v) => { this.h = v; shell.update(); } });
+    c.append(this.hCtl);
+    c.append(el('div', { class: 'ctl' }, el('span', { class: 'ctl-label', text: 'Presets: real radios' }),
+      el('div', { class: 'preset-row' }, ...PRESETS.map(([, label, h, bt]) => button(label, () => this.preset(h, bt), 'btn btn-small btn-quiet')))));
     this.zoomCtl = slider('Zoom on character', this.zoom, { min: 1, max: 12, step: 1, fmt: (v) => `${v}`, onInput: (v) => { this.zoom = v; shell.update(); } });
     c.append(this.zoomCtl);
     c.append(el('div', { class: 'row' }, button('New noise', () => { this.seed = (this.seed % 999983) + 1; shell.update(); }, 'btn btn-small btn-quiet')));
     c.append(el('p', { class: 'hint', text: `Scaled so you can see it: R_b = 1 kbit/s on a ${FC / 1000} kHz carrier. A real nRF24L01 runs 250 kbit/s to 2 Mbit/s at 2.4 GHz (thousands of carrier cycles per bit) with BT = 0.5 and h ≈ 0.32.` }));
+  },
+
+  preset(h, bt) {
+    this.h = h; this.hCtl.set(h);
+    this.fsk = bt === null; this.fskCtl.input.checked = this.fsk; this.btCtl.setDisabled(this.fsk);
+    if (bt !== null) { this.bt = bt; this.btCtl.set(bt); }
+    this.shell.update();
   },
 
   params() {

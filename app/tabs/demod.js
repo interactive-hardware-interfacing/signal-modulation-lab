@@ -18,8 +18,10 @@ const NL = 65536, FSL = NL * FM / 128;
 
 export default {
   id: 'demod',
+  group: 'Analog',
   prefix: 'dm', // URL keys: dm_*
   title: 'Demodulation',
+  short: 'Demod',
   lead: 'Send AM, DSB-SC or SSB through a noisy channel, pick a receiver, and compare what comes out with what went in. The spectrum shows where the three really differ.',
   cards: [
     { id: 'chain', title: 'Inside the receiver', kind: 'html', span: 2 },

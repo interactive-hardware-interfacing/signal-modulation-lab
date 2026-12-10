@@ -9,7 +9,12 @@
    Carson's rule).
 3. **Demodulation**: the same AM signal through noise into two receivers. The phase-error and
    overmodulation experiments make the trade-off between the two receivers concrete.
-4. **Digital modulation**: constellations, then the message box, then the BER curve.
+4. **Digital modulation**: constellations, then the message box, then the BER curve. Start with
+   BPSK/QPSK; bring in OOK for the simplest radios, 16- to 256-QAM for spectral efficiency, and
+   the differential and offset schemes when carrier recovery and amplifiers come up.
+5. **GFSK** (with the MSK and GMSK presets) for the nRF24L01 and Bluetooth.
+6. **OFDM** after the FFT tab: the transmitter is an inverse FFT, the receiver an FFT.
+7. **Spread spectrum** last: DSSS against a jammer, then LoRa below the noise.
 
 ## Sharing a set-up
 
@@ -53,6 +58,13 @@ Bump the tag at the start of each term.
 | Why does timing recovery matter? | Digital, the sampling-instant slider; GFSK, the sample-point slider |
 | What does an FFT actually compute? | FFT: one tone on a bin vs between bins; the phasor chain for k on and off the tone |
 | Where do a square wave's harmonics come from? | FFT, square wave, rebuild from 1, 2, 3 … bins |
+| Why does Wi-Fi drop from 256-QAM to 16-QAM far from the router? | Digital, 256-QAM vs 16-QAM BER curves at 15–20 dB |
+| Why differential PSK? | Digital, DBPSK vs BPSK with a 60° phase offset |
+| Why O-QPSK / π/4-DQPSK? | Digital, the I/Q trajectory card: QPSK goes through zero |
+| What is a cyclic prefix for? | OFDM, echo delay above and below L |
+| Why do some subcarriers fail? | OFDM, an echo with gain near 1: errors pile up at the notches of \|H[k]\| |
+| What is processing gain? | Spread spectrum, DSSS: jammer on, compare with and without spreading |
+| How does LoRa work below the noise? | Spread spectrum, LoRa at −15 dB: the dechirped FFT peak |
 
 ## Audio
 

@@ -12,6 +12,7 @@ const NFFT = 1024, FMAX = 20; // kHz: the folding diagram and the chirp go to 20
 
 export default {
   id: 'sampling',
+  group: 'Tools',
   prefix: 'sp', // URL keys: sp_*
   title: 'Sampling and aliasing',
   short: 'Sampling',

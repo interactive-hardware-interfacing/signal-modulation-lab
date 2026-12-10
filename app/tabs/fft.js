@@ -12,6 +12,7 @@ const SIZES = ['8', '16', '32', '64', '128'];
 
 export default {
   id: 'fft',
+  group: 'Tools',
   prefix: 'ft', // URL keys: ft_*
   title: 'FFT: from samples to a spectrum',
   short: 'FFT',

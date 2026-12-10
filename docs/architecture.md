@@ -25,6 +25,8 @@ index.html ─ app/main.js ─ Shell (app/shell.js) ─┬─ tab modules (app/t
 ```js
 export default {
   id, title, lead,                 // id is the URL `tab=`; lead is the sentence under the title
+  group, short,                    // top-bar group ('Analog' | 'Digital' | 'Tools') and optional short button label
+  columns,                         // optional: 3 for a three-column stage (default 2)
   prefix,                          // two letters; every URL key the tab reads starts with `${prefix}_`
   cards: [{ id, title, kind: 'plot' | 'html', span: 1 | 2, rows: 1 | 2, aspect }],
   tryThis: ['...'],                // questions for students, shown on the right
@@ -38,6 +40,7 @@ export default {
   status()                         // one line for the footer
   getState()                       // every control that changes the picture, as URL params
   csv()                            // text for "Traces CSV"
+  cardVisible(cardId)              // optional: false hides a card (e.g. the other mode's plots)
   destroy()                        // optional
 };
 ```
@@ -66,7 +69,7 @@ contents, so a text input keeps its focus while the student types: see the messa
    textbook number. Add the tab's default readouts to `bench/tests/golden.js` and re-freeze.
 2. Create `app/tabs/<id>.js` following the contract and register it in `app/tabs/index.js`.
 3. Add its entry to `INFO` in `app/about.js` (what / how / equations / look for).
-4. Prefix its URL keys (`am_`, `dm_`, `dg_`, `sp_` are taken) and put every control in `getState()`.
+4. Prefix its URL keys (`ov_`, `am_`, `dm_`, `dg_`, `gf_`, `of_`, `ss_`, `sp_`, `ft_` are taken) and put every control in `getState()`.
 5. `npm test` and `npm run smoke` must pass; `bench/tests/app.js` also lints the tab against the contract. The smoke test drags every slider to both ends,
    clicks every toggle and button, round-trips the URL and checks every control has a name.
 

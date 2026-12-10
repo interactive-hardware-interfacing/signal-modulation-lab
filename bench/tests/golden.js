@@ -11,6 +11,8 @@ import * as D from '../../core/digital.js';
 import * as S from '../../core/sampling.js';
 import * as G from '../../core/gfsk.js';
 import * as F from '../../core/dft.js';
+import * as await_ofdm from '../../core/ofdm.js';
+import * as SP from '../../core/spread.js';
 import { mulberry32 as rngG, gaussian as gaussG } from '../../core/rng.js';
 
 const FILE = join(dirname(fileURLToPath(import.meta.url)), '..', 'golden.json');
@@ -31,12 +33,17 @@ export function goldenValues() {
     g[`demod.${receiver}.gain`] = L.gain;
   }
   // Digital tab defaults: E_b/N0 10 dB, seed 1 (+17 for the BER run), 24 000 bits
-  for (const s of D.SCHEMES) {
+  for (const s of ['BPSK', 'QPSK', '8-PSK', '16-QAM']) {
     const r = D.simulateBer(s, 10, { nBits: 24000, seed: 18 });
     g[`digital.${s}.ber_errors_10dB`] = r.bitErrors;
     g[`digital.${s}.ber_theory_10dB`] = D.berTheory(s, 10);
   }
   g['digital.hello_bits'] = D.textToBits('Hello!').length;
+  // the schemes added later: theory at 10 dB and the waveform modem's errors over 12 000 bits
+  for (const s of ['64-QAM', '256-QAM', 'OOK', '4-ASK', 'DBPSK', 'π/4-DQPSK', 'O-QPSK']) {
+    g[`digital.${s}.ber_theory_10dB`] = D.berTheory(s, 10);
+    g[`digital.${s}.modem_errors_10dB`] = D.simulateBerModem(s, 10, { nBits: 12000, seed: 18 }).bitErrors;
+  }
   // GFSK tab defaults: "Hello world!", BT 0.5, h 1, E_b/N0 14 dB, sample at 50 %, seed 1
   {
     const p = { spb: 64, Rb: 1000, fc: 5000, df: 500, BT: 0.5 };
@@ -50,6 +57,15 @@ export function goldenValues() {
   }
   // Digital tab: BER through the waveform receiver at its defaults (12 000 bits, seed 18)
   g['digital.QPSK.waveform_errors_10dB'] = D.simulateBerWaveform('QPSK', 10, { nBits: 12000, seed: 18 }).bitErrors;
+  // OFDM tab default and spread-spectrum defaults
+  {
+    const O = await_ofdm;
+    g['ofdm.default.bit_errors'] = O.link({ N: 32, L: 8, scheme: 'QPSK', bits: D.textToBits('Hello Wi-Fi!'), gain: 0, delay: 3, ebN0Db: 20, eq: 'estimated', seed: 1 }).errors;
+    g['ofdm.echo.notch_db'] = 20 * Math.log10(Math.min(...O.channelResponse(32, 0.7, 3).map(([a, b]) => Math.hypot(a, b))));
+    g['spread.barker11.sum'] = SP.code('barker11').reduce((a, b) => a + b, 0);
+    g['spread.dsss.default.errors'] = SP.dsssLink(D.textToBits('Hello GPS!'), { chips: SP.code('barker11'), spc: 4, ebN0Db: 8, jsDb: 3, jamFreq: 0.3, seed: 1 }).errors;
+    g['spread.lora.sf8.-10dB.errors'] = SP.loraLink(SP.bitsToChirps(D.textToBits('Hello GPS!'), 8), { SF: 8, snrDb: -10, seed: 1 }).dec.filter((d, i, a) => d !== SP.bitsToChirps(D.textToBits('Hello GPS!'), 8)[i]).length;
+  }
   // FFT tab default: one tone at 3 bins, N = 32
   g['fft.default.amp_k3'] = F.amplitudes(F.dft(F.samples('tone', { N: 32, f: 3 })))[3];
   // Sampling tab default: 7 kHz at 8 kHz

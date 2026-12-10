@@ -36,11 +36,21 @@ export class Shell {
     this.plots = new Map();
     this.pending = false;
 
-    for (const t of [...tabs, { id: 'about', title: 'About' }]) {
+    // tabs in topic groups, each with a small label (as in intro-emf-lab)
+    const groups = new Map();
+    for (const t of [...tabs, { id: 'about', title: 'About', group: 'Tools' }]) {
+      const g = t.group ?? 'Other';
+      if (!groups.has(g)) {
+        const row = el('div', { class: 'tab-row' });
+        const box = el('div', { class: 'tab-group', 'data-group': g, role: 'group', 'aria-label': g }, el('span', { class: 'tab-group-label', text: g }), row);
+        this.tabsEl.append(box);
+        groups.set(g, row);
+      }
       const b = el('button', { type: 'button', class: 'tab', role: 'tab', 'data-id': t.id, 'aria-selected': 'false', text: t.short ?? t.title, title: t.title });
       b.addEventListener('click', () => this.select(t.id));
-      this.tabsEl.append(b);
+      groups.get(g).append(b);
     }
+    this.tabButtons = [...this.tabsEl.querySelectorAll('.tab')];
     document.getElementById('share-btn').addEventListener('click', () => this.share());
     document.getElementById('reset-btn').addEventListener('click', () => this.reset());
     // "Report a problem" opens the bug form with this view's share link and the build tag filled in
@@ -63,7 +73,7 @@ export class Shell {
     stopAudio();
     this.tab?.destroy?.();
     if (this.tab && this.tab.id !== id) this.state = Object.create(null); // a tab switch starts that tab from its defaults
-    for (const b of this.tabsEl.children) b.setAttribute('aria-selected', String(b.dataset.id === id));
+    for (const b of this.tabButtons) b.setAttribute('aria-selected', String(b.dataset.id === id));
     document.body.classList.toggle('about-mode', id === 'about');
     this.controlsEl.replaceChildren();
     this.stageEl.replaceChildren();
@@ -88,14 +98,14 @@ export class Shell {
       if (card.kind === 'html') {
         const body = el('div', { class: 'card-html' });
         fig.append(body);
-        this.plots.set(card.id, { html: body });
+        this.plots.set(card.id, { html: body, fig });
       } else {
         const box = el('div', { class: 'plot-box' });
         box.style.aspectRatio = String(card.aspect ?? 2.1);
         const canvas = el('canvas', { role: 'img', 'aria-label': card.title });
         box.append(canvas);
         fig.append(box);
-        this.plots.set(card.id, { plot: new Plot(canvas), canvas, title: card.title });
+        this.plots.set(card.id, { plot: new Plot(canvas), canvas, title: card.title, fig });
       }
       this.stageEl.append(fig);
     }
@@ -127,6 +137,10 @@ export class Shell {
   redraw() {
     if (!this.tab) return;
     for (const [id, p] of this.plots) {
+      // tabs with modes can hide cards that do not apply (tab.cardVisible)
+      const vis = this.tab.cardVisible ? this.tab.cardVisible(id) : true;
+      if (p.fig.hidden === vis) p.fig.hidden = !vis;
+      if (!vis) continue;
       if (p.html) this.tab.draw(id, p.html);
       else { this.tab.draw(id, p.plot); p.plot.end(); }
     }
@@ -244,7 +258,7 @@ export class Shell {
 
   exportPng() {
     if (!this.tab) return;
-    const items = [...this.plots.values()].filter((p) => p.canvas);
+    const items = [...this.plots.values()].filter((p) => p.canvas && !p.fig.hidden);
     const dpr = window.devicePixelRatio || 1, pad = 12 * dpr, head = 22 * dpr;
     const W = Math.max(...items.map((p) => p.canvas.width));
     const H = items.reduce((s, p) => s + p.canvas.height + head + pad, pad);

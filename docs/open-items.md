@@ -36,24 +36,28 @@ Also done: DSB-SC and SSB in the Demodulation tab with the dB spectrum; the pass
 the message in the Digital tab; the Overview grid; a sampling-instant slider in the Digital tab.
 Notation stays as the lab has it (μ, β).
 
-## Modulation schemes worth adding (candidates)
+## Modulation schemes added
 
-- [ ] **OOK / ASK**: the simplest digital scheme (433 MHz remotes, RFID, IR); a gentle start.
-- [ ] **OFDM**: Wi-Fi, LTE and the ESP32's own radio. Builds directly on the FFT tab (an IFFT at
-      the transmitter, an FFT at the receiver), and shows why a cyclic prefix exists.
-- [ ] **Differential PSK (DBPSK, π/4-DQPSK)**: no carrier phase recovery needed; Bluetooth EDR.
-- [ ] **O-QPSK and MSK**: 802.15.4 / Zigbee and GSM; constant-envelope relatives of QPSK and FSK.
-- [ ] **Spread spectrum**: DSSS (802.11b, GPS) and LoRa-style chirp spread spectrum (builds on the
-      Sampling tab's chirp).
-- [ ] **64- and 256-QAM**: what Wi-Fi does at short range, and why it falls back when the SNR drops.
+- [x] **OOK / 4-ASK** (Digital tab, amplitude group).
+- [x] **OFDM** (its own tab): subcarriers, cyclic prefix, echo channel, preamble estimate, equalizer.
+- [x] **DBPSK, π/4-DQPSK** (Digital tab): differential detection, exact theory curves.
+- [x] **O-QPSK** (Digital tab) and **MSK / GMSK** (GFSK tab presets).
+- [x] **Spread spectrum** (its own tab): DSSS with a jammer; LoRa chirps.
+- [x] **64- and 256-QAM** (Digital tab).
+
+Follow-ups: OFDM pilots and a frequency offset (inter-carrier interference); LoRa with
+Gray coding / FEC and a sync preamble; 802.11b's CCK; adaptive modulation (Wi-Fi falling back
+from 256-QAM as the SNR drops) as a guided exercise.
 
 ## 2. Correctness and teaching choices to review
 
 These are deliberate, but an instructor should agree with them before students use the lab.
 
-- [ ] **BER theory curves (next).** 8-PSK and 16-QAM use the nearest-neighbour approximation,
-      accurate above roughly 5 dB; at 0–3 dB the simulated points sit a little off the curve.
-      Review whether to show exact or tighter expressions instead.
+- [ ] **BER theory curves (next).** 8-PSK, 16-, 64- and 256-QAM and 4-ASK use the
+      nearest-neighbour approximation, accurate above roughly 5 dB; 64- and 256-QAM simulate
+      7–10% above it at moderate E_b/N₀. BPSK, QPSK, O-QPSK, OOK, DBPSK and π/4-DQPSK are exact.
+      Review whether to show exact (or tighter) expressions for the approximated ones, and the
+      DSSS jammer-as-noise approximation.
 - [ ] **SSB is upper sideband only**; PM's Carson bandwidth uses an upper bound on the deviation for
       non-sine messages.
 - [ ] **Square message** is truncated at the 7th harmonic (so AM with μ just under 1 overmodulates
