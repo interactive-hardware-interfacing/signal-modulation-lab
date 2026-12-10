@@ -1,8 +1,10 @@
 // Tabs in tab-bar order. Add a tab by importing its module here; nothing else to wire.
+import overview from './overview.js';
 import analog from './analog.js';
 import demod from './demod.js';
 import digital from './digital.js';
 import gfsk from './gfsk.js';
 import sampling from './sampling.js';
+import fft from './fft.js';
 
-export const TABS = [analog, demod, digital, gfsk, sampling];
+export const TABS = [overview, analog, demod, digital, gfsk, sampling, fft];

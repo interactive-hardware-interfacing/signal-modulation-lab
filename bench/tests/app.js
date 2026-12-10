@@ -12,6 +12,7 @@ import { TABS } from '../../app/tabs/index.js';
 import { SEMESTER } from '../../app/version.js';
 import { sanitizeNote, cleanState, parseAssignment, assignmentParams, NOTE_MAX, VALUE_MAX } from '../../app/sanitize.js';
 import { PALETTES } from '../../app/plot.js';
+import { sanitizeBits } from '../../app/tabs/overview.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const read = (p) => readFileSync(join(ROOT, p), 'utf8');
@@ -54,6 +55,7 @@ export function appChecks(check, mark) {
     const ap = assignmentParams({ note: 'x\u0000y', lock: false });
     check('assignment params: start, no lock, sanitized note', ap.start === '1' && ap.lock === '' && ap.note === 'xy', true);
     check('every tab declares a URL prefix', TABS.every((t) => /^[a-z]{2}$/.test(t.prefix)), true);
+    check('overview PSK bits: only 0/1 kept, 16 max, never empty', sanitizeBits('1<b>0x1') === '101' && sanitizeBits('1'.repeat(40)).length === 16 && sanitizeBits('abc') === '10110', true);
   }
 
   mark('app: themes');

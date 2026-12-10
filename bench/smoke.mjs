@@ -181,9 +181,12 @@ console.log('ok  message box typing');
   if (pwned !== undefined || injected) fail('assignment note injected markup');
   if (!noteText.includes('<img') || /[\u202A-\u202E]/.test(noteText)) fail(`note not shown as clean plain text: ${noteText}`);
   const sel = await page.$eval('#tabs .tab[aria-selected=true]', (e) => e.dataset.id);
-  if (sel !== 'analog') fail(`bad tab parameter not ignored (${sel})`);
+  if (sel !== tabs[0]) fail(`bad tab parameter not ignored (${sel}, expected the first tab ${tabs[0]})`);
+  // out-of-range and unknown values on a real tab: clamped to the slider, replaced by the default, or dropped
+  const evil2 = new URLSearchParams({ tab: 'analog', am_fm: '1e9', am_s: 'QAM-4096', am_fc: '-5', zz: '<b>x</b>' });
+  await page.goto(`${base}?${evil2}`, { waitUntil: 'networkidle' });
   const u = new URL(page.url()).searchParams;
-  if (u.get('am_fm') !== '5' || u.get('am_s') !== 'AM' || u.has('zz')) fail(`hostile values not clamped/dropped: ${page.url()}`);
+  if (u.get('am_fm') !== '5' || u.get('am_s') !== 'AM' || u.get('am_fc') !== '4' || u.has('zz')) fail(`hostile values not clamped/dropped: ${page.url()}`);
   console.log('ok  assignment links (incl. hostile input)');
 }
 

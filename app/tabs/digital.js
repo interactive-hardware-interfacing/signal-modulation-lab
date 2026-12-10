@@ -4,11 +4,11 @@
 
 import * as D from '../../core/digital.js';
 import { mulberry32, gaussian } from '../../core/rng.js';
-import { slider, segmented, checkbox, button, textInput, el } from '../ui.js';
+import { slider, segmented, checkbox, button, textInput, select, el } from '../ui.js';
 import { getNum, getStr, getBool, toCsv } from '../state.js';
 import { COLORS } from '../plot.js';
 
-const CLOUD = 400, SPS = 16, ALPHA = 0.35, BER_BITS = 24000;
+const CLOUD = 400, SPS = 16, ALPHA = 0.35, BER_BITS = 12000; // BER through the waveform receiver: ~20 ms
 const SCHEME_COLOR = { BPSK: 'blue', QPSK: 'blue', '8-PSK': 'purple', '16-QAM': 'teal' }; // keys into the live palette
 
 export default {
@@ -23,6 +23,7 @@ export default {
     { id: 'eye', title: 'Eye diagram, received I channel (root-raised-cosine pulses)', aspect: 2.3 },
     { id: 'msg', title: 'Send a message', kind: 'html' },
     { id: 'ber', title: 'Bit error rate against E_b/N₀', aspect: 1.45 },
+    { id: 'pass', title: 'Transmitted passband signal for your message: s(t) = I(t) cos(2π f_c t) − Q(t) sin(2π f_c t)', span: 2, aspect: 4.6 },
   ],
   tryThis: [
     'At 8 dB, compare QPSK with 16-QAM. Which makes errors first, and what do you get in exchange?',
@@ -30,6 +31,8 @@ export default {
     'Read the BER curve: how many dB more does 16-QAM need than QPSK to reach 10⁻⁴?',
     'Add a 20° phase offset to 8-PSK. Does the measured point still sit on its theory curve?',
     'Add a small frequency offset. What does the cloud do, and why does a real receiver need carrier recovery?',
+    'Move the sampling instant away from 0. Watch the sample line slide across the eye, the cloud smear and the BER point leave its curve. How far can you go before the message breaks?',
+    'Show the passband signal with rectangular pulses and BPSK. Where does the carrier flip phase? Now try raised-cosine pulses: what changed, and why would a radio prefer it?',
     'Turn the eye diagram’s matched filter off. Where does the extra noise come from, and why does the filter remove it without blurring the symbols?',
   ],
 
@@ -43,24 +46,29 @@ export default {
     this.gray = getBool(st, 'dg_gray', true);
     this.bounds = getBool(st, 'dg_bnd', true);
     this.mf = getBool(st, 'dg_mf', true);
+    this.tm = getNum(st, 'dg_tm', 0, -0.5, 0.5);                 // sampling offset, symbols
+    this.shape = getStr(st, 'dg_ps', 'rect', ['rect', 'rc']);    // pulse shape for the passband plot
     this.seed = Math.round(getNum(st, 'dg_seed', 1, 1, 1e6));
     this.sweep = null;
     const c = shell.controlsEl;
     c.append(segmented('Scheme', D.SCHEMES.map((s) => [s, s]), this.s, (v) => { this.s = v; this.sweep = null; shell.update(); }, { cols: 2 }));
     c.append(slider('E_b/N₀ (energy per bit over noise density)', this.eb, { min: 0, max: 20, step: 0.5, fmt: (v) => `${(+v).toFixed(1)} dB`, onInput: (v) => { this.eb = v; shell.update(); } }));
     c.append(slider('Phase offset', this.ph, { min: 0, max: 45, step: 1, fmt: (v) => `${v}°`, onInput: (v) => { this.ph = v; this.sweep = null; shell.update(); } }));
+    c.append(slider('Sampling instant (timing offset)', this.tm, { min: -0.5, max: 0.5, step: 0.0625, fmt: (v) => `${(+v) >= 0 ? '+' : ''}${(+v).toFixed(3)} symbol`, onInput: (v) => { this.tm = v; this.sweep = null; shell.update(); }, hint: '0 is the centre of the eye. Every decision (cloud, message, BER) samples the matched-filter output here.' }));
     c.append(slider('Carrier frequency offset', this.fo, { min: 0, max: 1, step: 0.02, fmt: (v) => `${(+v).toFixed(2)} % of R_s`, onInput: (v) => { this.fo = v; this.sweep = null; shell.update(); }, hint: 'Rotates symbol n by 2π·offset·n: the cloud spins.' }));
     c.append(checkbox('Show Gray-code labels', this.gray, (v) => { this.gray = v; shell.update(); }));
     c.append(checkbox('Show decision boundaries', this.bounds, (v) => { this.bounds = v; shell.update(); }));
     c.append(checkbox('Receive (matched) filter on the eye diagram', this.mf, (v) => { this.mf = v; shell.update(); }));
+    c.append(select('Pulse shape in the passband plot', [['rect', 'Rectangular (as in the PSK demo)'], ['rc', 'Raised cosine (α = 0.35)']], this.shape, (v) => { this.shape = v; shell.update(); }));
     c.append(el('div', { class: 'row' },
       button('New noise', () => { this.seed = (this.seed % 999983) + 1; shell.update(); }, 'btn btn-small btn-quiet'),
       button('Measure the whole BER curve', () => { this.runSweep(); shell.update(); }, 'btn btn-small')));
   },
 
+  /** Every decision goes through the waveform receiver, sampled at the chosen instant. */
   chan(idx, seed) {
     const g = gaussian(mulberry32(seed));
-    return D.channel(idx, this.cons, { ebN0Db: this.eb, phaseDeg: this.ph, freqOffset: this.fo / 100, gauss: g });
+    return D.rrcReceive(idx, this.cons, { sps: SPS, alpha: ALPHA, ebN0Db: this.eb, phaseDeg: this.ph, freqOffset: this.fo / 100, gauss: g, timing: this.tm });
   },
 
   compute() {
@@ -86,13 +94,15 @@ export default {
     const eyeIdx = Array.from({ length: 100 }, () => Math.floor(e() * M));
     const link = D.rrcLink(eyeIdx, cons, { sps: SPS, alpha: ALPHA, ebN0Db: this.eb, phaseDeg: this.ph, freqOffset: this.fo / 100, gauss: gaussian(mulberry32(this.seed * 31 + 6)) });
     this.eye = D.eyeTraces(this.mf ? link.mfI : link.rawI, SPS, { skip: 10, count: 70 });
-    this.ber = D.simulateBer(this.s, this.eb, { nBits: BER_BITS, phaseDeg: this.ph, freqOffset: this.fo / 100, seed: this.seed + 17 });
+    this.ber = D.simulateBerWaveform(this.s, this.eb, { nBits: BER_BITS, timing: this.tm, phaseDeg: this.ph, freqOffset: this.fo / 100, seed: this.seed + 17 });
+    // passband signal for the first symbols of the message
+    this.pb = D.passband(this.msgIdx.slice(0, this.cons.k >= 3 ? 8 : 12), cons, { shape: this.shape, cycles: 3 });
   },
 
   runSweep() {
     const pts = [];
     for (let eb = 0; eb <= 16; eb += 1) {
-      const r = D.simulateBer(this.s, eb, { nBits: 60000, phaseDeg: this.ph, freqOffset: this.fo / 100, seed: this.seed + eb });
+      const r = D.simulateBerWaveform(this.s, eb, { nBits: 30000, timing: this.tm, phaseDeg: this.ph, freqOffset: this.fo / 100, seed: this.seed + eb });
       pts.push({ eb, ...r });
     }
     this.sweep = { scheme: this.s, pts };
@@ -129,7 +139,8 @@ export default {
       P.begin({ x: [-1, 1], y: [-a, a], xLabel: 'time around the sampling instant (symbols)', yLabel: 'I(t)' });
       const ts = Array.from({ length: 2 * SPS + 1 }, (_, j) => (j - SPS) / SPS);
       for (const tr of this.eye) P.line(ts, tr, { color: COLORS.blue, width: 1, alpha: 0.28 });
-      P.vline(0, { color: COLORS.orange, label: 'sample here' });
+      P.vline(this.tm, { color: COLORS.orange, dash: null, width: 2, labelY: 'bottom', label: this.tm === 0 ? 'sample here' : `sample at ${this.tm > 0 ? '+' : ''}${this.tm.toFixed(3)}` });
+      if (this.tm !== 0) P.vline(0, { color: COLORS.ink2, dash: [3, 4] });
       P.text(-0.97, a * 0.86, this.mf ? 'after the matched filter' : 'raw: no receive filter', { color: COLORS.ink, bg: COLORS.labelBg, font: '600 11px system-ui, sans-serif' });
     } else if (id === 'ber') {
       P.begin({ x: [0, 20], y: [1e-7, 1], ylog: true, xLabel: 'E_b/N₀ (dB)', yLabel: 'bit error rate' });
@@ -160,6 +171,17 @@ export default {
         { label: `simulated, ${b.nBits.toLocaleString()} bits (95% bar)`, color: COLORS.orange, dot: true },
         ...(this.sweep?.scheme === this.s ? [{ label: 'measured sweep', color: COLORS.orange, width: 2 }] : []),
       ]);
+    } else if (id === 'pass') {
+      const { t, s, I, Q } = this.pb, nS = t.length ? t[t.length - 1] + 1 / 32 : 1;
+      const env = Array.from(I, (v, j) => Math.hypot(v, Q[j]));
+      const a = Math.max(1.2, ...env) * 1.18;
+      P.begin({ x: [0, nS], y: [-a, a], xLabel: 'time (symbols), 3 carrier cycles per symbol', yLabel: 's(t)' });
+      for (let k = 1; k < nS; k++) P.vline(k, { color: COLORS.faint3, dash: [2, 4] });
+      P.line(t, env, { color: COLORS.orange, width: 1.5, dash: [6, 4] });
+      P.line(t, env.map((v) => -v), { color: COLORS.orange, width: 1.5, dash: [6, 4] });
+      P.line(t, s, { color: COLORS.red, width: 1.3 });
+      this.msgIdx.slice(0, Math.round(nS)).forEach((sym, k) => P.text(k + 0.5, a * 0.88, cons.labels[sym], { align: 'center', font: '600 11px ui-monospace, Menlo, monospace', color: COLORS.ink2 }));
+      P.legend([{ label: 's(t)', color: COLORS.red }, { label: 'envelope √(I² + Q²)', color: COLORS.orange, dash: [6, 4] }], { corner: 'br' });
     } else if (id === 'msg') this.drawMessage(P);
   },
 
@@ -214,8 +236,10 @@ export default {
       { label: 'Bit errors / symbol errors', value: `${b.bitErrors} / ${b.symErrors}`, note: 'with Gray coding most symbol errors cost one bit' },
       { label: `Cloud: wrong decisions of ${CLOUD}`, value: String(cloudErr) },
       { label: 'Noise σ per dimension', value: D.noiseSigma(this.cons, this.eb).toFixed(3) },
+      { label: 'Sampling instant', value: `${this.tm >= 0 ? '+' : ''}${this.tm.toFixed(3)} symbol` },
     ];
-    if (this.ph > 0 || this.fo > 0) out.push({ warn: 'With a phase or frequency offset the theory curve assumes a perfect receiver, so the simulation sits above it.' });
+    if (Math.abs(this.tm) >= 0.25) out.push({ warn: 'Sampling well off the eye’s centre: the neighbouring symbols leak into every decision (inter-symbol interference), so the cloud smears even with little noise.' });
+    if (this.ph > 0 || this.fo > 0 || this.tm !== 0) out.push({ warn: 'With a phase, frequency or timing offset the theory curve assumes a perfect receiver, so the simulation sits above it.' });
     return out;
   },
 
@@ -224,7 +248,7 @@ export default {
   },
 
   getState() {
-    return { dg_s: this.s, dg_eb: this.eb, dg_ph: this.ph, dg_fo: this.fo, dg_msg: this.msg, dg_gray: this.gray ? '1' : '0', dg_bnd: this.bounds ? '1' : '0', dg_mf: this.mf ? '1' : '0', dg_seed: this.seed };
+    return { dg_s: this.s, dg_eb: this.eb, dg_ph: this.ph, dg_fo: this.fo, dg_msg: this.msg, dg_gray: this.gray ? '1' : '0', dg_bnd: this.bounds ? '1' : '0', dg_mf: this.mf ? '1' : '0', dg_tm: this.tm, dg_ps: this.shape, dg_seed: this.seed };
   },
 
   csv() {

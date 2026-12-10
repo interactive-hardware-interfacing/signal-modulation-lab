@@ -10,6 +10,7 @@ import { simulateLink } from '../../core/demod.js';
 import * as D from '../../core/digital.js';
 import * as S from '../../core/sampling.js';
 import * as G from '../../core/gfsk.js';
+import * as F from '../../core/dft.js';
 import { mulberry32 as rngG, gaussian as gaussG } from '../../core/rng.js';
 
 const FILE = join(dirname(fileURLToPath(import.meta.url)), '..', 'golden.json');
@@ -43,6 +44,14 @@ export function goldenValues() {
     g['gfsk.bw99.bt05'] = G.spectrum(p, { rnd: rngG(5) }).bw99;
     g['gfsk.bw99.fsk'] = G.spectrum({ ...p, BT: Infinity }, { rnd: rngG(5) }).bw99;
   }
+  // Demodulation, DSB-SC and SSB through the coherent receiver at the tab's defaults
+  for (const scheme of ['DSB-SC', 'SSB']) {
+    g[`demod.${scheme}.coherent.out_snr_db`] = simulateLink({ scheme, kind: 'sine', fm, fc, mu: 0.7, snrDb: 20, receiver: 'coherent', phiDeg: 0, seed: 1, fs: 65536 * fm / 128, N: 65536 }).outSnrDb;
+  }
+  // Digital tab: BER through the waveform receiver at its defaults (12 000 bits, seed 18)
+  g['digital.QPSK.waveform_errors_10dB'] = D.simulateBerWaveform('QPSK', 10, { nBits: 12000, seed: 18 }).bitErrors;
+  // FFT tab default: one tone at 3 bins, N = 32
+  g['fft.default.amp_k3'] = F.amplitudes(F.dft(F.samples('tone', { N: 32, f: 3 })))[3];
   // Sampling tab default: 7 kHz at 8 kHz
   g['sampling.alias_7_at_8'] = S.aliasFrequency(7, 8);
   return g;

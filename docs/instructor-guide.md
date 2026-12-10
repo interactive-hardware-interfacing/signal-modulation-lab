@@ -48,6 +48,11 @@ Bump the tag at the start of each term.
 | Why Gray coding? | Digital, 16-QAM at ~8 dB: bit errors ≈ symbol errors |
 | Spectral efficiency vs robustness | Digital, QPSK vs 16-QAM: the BER curves and the data-rate readout |
 | What does an ADC see of a signal above f_s/2? | Sampling, the folding diagram and the chirp |
+| AM vs FM vs PSK at a glance | Overview |
+| Why bother with DSB-SC and SSB? | Demodulation, switch the transmitter at a fixed SNR: output SNR and spectrum |
+| Why does timing recovery matter? | Digital, the sampling-instant slider; GFSK, the sample-point slider |
+| What does an FFT actually compute? | FFT: one tone on a bin vs between bins; the phasor chain for k on and off the tone |
+| Where do a square wave's harmonics come from? | FFT, square wave, rebuild from 1, 2, 3 … bins |
 
 ## Audio
 

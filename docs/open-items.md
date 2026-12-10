@@ -32,19 +32,20 @@ Done: the GFSK transmit → channel → discriminator → slicer → text chain 
 in each bit the sample is taken. Its Gaussian filter uses the standard σ = √(ln 2)/(2π BT); the
 MATLAB's √(ln 2 / 2) made "BT = 0.5" behave like BT ≈ 0.71 (worth fixing in the .m files too).
 
-Still to bring over:
+Also done: DSB-SC and SSB in the Demodulation tab with the dB spectrum; the passband signal of
+the message in the Digital tab; the Overview grid; a sampling-instant slider in the Digital tab.
+Notation stays as the lab has it (μ, β).
 
-- [ ] **DSB-SC and SSB through the Demodulation tab** with a coherent receiver, and the
-      received-signal spectrum in dB with noise (`demodulation_example.m`, right column). The
-      spectrum is where AM, DSB-SC and SSB differ most.
-- [ ] **Passband BPSK of the typed message** (carrier × bits) in the Digital tab, next to the
-      baseband I/Q plot (`PSK_example.m`).
-- [ ] **An overview grid**: message, carrier and modulated signal for AM, FM and PSK side by side
-      (`modulation_comparison.m`), as a first tab or a view in the Analog tab.
-- [ ] **A timing-offset slider in the Digital tab** too, so the constellation spreads as the
-      sample moves off the eye's centre (the same idea as the GFSK sample point).
-- [ ] **decide: notation.** The MATLAB uses k_a (AM) and k_f (FM sensitivity); the lab uses μ and
-      β = Δf/f_m. Match the course notation, or show both.
+## Modulation schemes worth adding (candidates)
+
+- [ ] **OOK / ASK**: the simplest digital scheme (433 MHz remotes, RFID, IR); a gentle start.
+- [ ] **OFDM**: Wi-Fi, LTE and the ESP32's own radio. Builds directly on the FFT tab (an IFFT at
+      the transmitter, an FFT at the receiver), and shows why a cyclic prefix exists.
+- [ ] **Differential PSK (DBPSK, π/4-DQPSK)**: no carrier phase recovery needed; Bluetooth EDR.
+- [ ] **O-QPSK and MSK**: 802.15.4 / Zigbee and GSM; constant-envelope relatives of QPSK and FSK.
+- [ ] **Spread spectrum**: DSSS (802.11b, GPS) and LoRa-style chirp spread spectrum (builds on the
+      Sampling tab's chirp).
+- [ ] **64- and 256-QAM**: what Wi-Fi does at short range, and why it falls back when the SNR drops.
 
 ## 2. Correctness and teaching choices to review
 

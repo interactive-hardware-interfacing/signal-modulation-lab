@@ -4,6 +4,26 @@ import { el } from './ui.js';
 import { SEMESTER } from './version.js';
 
 export const INFO = {
+  overview: {
+    what: 'AM, FM and PSK side by side on one carrier and one time axis, from the EGRE 201 MATLAB demo modulation_comparison.m: the message, the carrier, and the modulated signal for each. Slowed down so every carrier cycle is visible (a 40 Hz carrier, a 4 Hz message).',
+    how: 'Closed form at 3000 points over 0.5 s. AM is the envelope times the carrier, FM puts β sin(2π f_m t) into the carrier’s phase, and PSK multiplies the carrier by ±1 for each bit.',
+    eqs: [
+      ['AM, FM and PSK on the same carrier', String.raw`s_{\text{AM}} = \big[1 + \mu\cos(2\pi f_m t)\big]\cos(2\pi f_c t) \qquad s_{\text{FM}} = \cos\!\big(2\pi f_c t + \beta\sin(2\pi f_m t)\big) \qquad s_{\text{PSK}} = \pm\cos(2\pi f_c t)`],
+    ],
+    look: ['AM changes the carrier’s height, FM the spacing of its cycles, PSK its timing (a 180° flip at each change of bit).', 'Above μ = 1 the AM envelope crosses zero.'],
+  },
+  fft: {
+    what: 'How a block of N samples becomes a spectrum. Pick a bin k: the samples are multiplied by that bin’s cosine and sine and added up; the same sum drawn as N little phasors laid tip to tail ends at X[k]. Doing this for every k gives the spectrum. Going back, the signal is rebuilt from its M strongest bins.',
+    how: 'The DFT is computed term by term (the slow way, so every term can be drawn); the bench checks it against the FFT. Amplitudes are one-sided and divided by the window’s sum, so a unit cosine on a bin reads 1 with any window. The rebuild uses the plain (unwindowed) DFT and evaluates the inverse sum between the samples too.',
+    eqs: [
+      ['The DFT: one correlation per bin', String.raw`X[k] = \sum_{n=0}^{N-1} x[n]\, w[n]\, e^{-j 2\pi k n / N} = \sum_n x[n] w[n] \cos\tfrac{2\pi k n}{N} \; - \; j \sum_n x[n] w[n] \sin\tfrac{2\pi k n}{N}`],
+      ['Bin k is the frequency', String.raw`f_k = k\,\frac{f_s}{N}, \qquad k = 0, 1, \dots, N/2`],
+      ['Amplitude read from a bin', String.raw`A_k = \frac{2\,|X[k]|}{\sum_n w[n]} \quad (\text{not doubled at } k = 0,\ N/2)`],
+      ['Back again: the inverse DFT', String.raw`x[n] = \frac{1}{N}\sum_{k=0}^{N-1} X[k]\, e^{\,j 2\pi k n / N}`],
+      ['Why “fast”', String.raw`\text{DFT: } N^2 \text{ multiplications} \qquad \text{FFT: } \tfrac{N}{2}\log_2 N`],
+    ],
+    look: ['On a bin the phasor chain runs straight out; off it, the chain curls back to nearly nothing.', 'A tone between bins leaks into every bin; a window trades a wider main lobe for much less leakage.', 'A square wave has only odd harmonics, falling as 1/n; rebuilding it shows the Gibbs overshoot at the corners.'],
+  },
   analog: {
     what: 'A message m(t) (a sine, two tones, or a square wave to its 7th harmonic) modulates a carrier by AM, DSB-SC, SSB (upper sideband), FM or PM.',
     how: 'Every scheme is written as a complex envelope g(t); the plots, the envelope |g|, the instantaneous frequency and the spectrum all come from it. The spectrum is an FFT of g over exactly one message period, so every line falls on a bin and the amplitudes are exact (FM lines match |Jₙ(β)| to 10⁻⁹ in the bench).',
@@ -19,20 +39,21 @@ export const INFO = {
     look: ['AM above μ = 1: the envelope crosses zero (overmodulation).', 'DSB-SC: the envelope is |m(t)|, and the phase flips by 180° at every zero crossing.', 'FM at β ≈ 2.405: the carrier line vanishes (the first zero of J₀).'],
   },
   demod: {
-    what: 'An AM signal with additive white Gaussian noise passes a front-end band-pass filter (f_c ± B) and then an envelope detector (rectifier and low-pass filter) or a coherent detector (mixer with a local oscillator, then low-pass filter).',
+    what: 'AM, DSB-SC or SSB (upper sideband) with additive white Gaussian noise passes a front-end band-pass filter (f_c ± B, or f_c to f_c + B for SSB) and then an envelope detector (rectifier and low-pass filter) or a coherent detector (mixer with a local oscillator, then low-pass filter). The spectrum card shows the transmitted lines and the noisy received spectrum in dB, from the EGRE 201 demodulation demo.',
     how: 'The window holds a whole number of message periods and carrier cycles, so the receiver’s filters are exact FFT brick walls (band-pass f_c ± B, low-pass B, with B = 8 f_m), with no delay. The readouts come from a longer run (128 message periods) of the same link so the output SNR is steady; the bench checks it against the coherent-receiver formula to within 0.1 dB.',
     eqs: [
       ['Received signal', String.raw`r(t) = \big[1 + \mu\, m(t)\big]\cos(2\pi f_c t) + n(t)`],
       ['Channel SNR, quoted in the receiver band 2B (default) or the message band 2W', String.raw`\text{SNR}_{2B} = \frac{P_s}{N_0 \cdot 2B}, \qquad \text{SNR}_{2W} = \text{SNR}_{2B} + 10\log_{10}\frac{B}{W}\ \text{dB}, \qquad P_s = \frac{1 + \mu^2\langle m^2\rangle}{2}`],
       ['Envelope detector', String.raw`\hat m(t) \propto \operatorname{LPF}\{ |r(t)| \} - \text{DC}`],
       ['Coherent (product) detector', String.raw`\hat m(t) \propto \operatorname{LPF}\{ 2\, r(t)\cos(2\pi f_c t + \varphi) \} - \text{DC} = \mu\, m(t)\cos\varphi + \text{noise}`],
-      ['Coherent receiver output SNR', String.raw`\text{SNR}_{\text{out}} = \frac{2\mu^2\langle m^2\rangle}{1 + \mu^2\langle m^2\rangle}\,\text{SNR}_{2B}\,\cos^2\varphi`],
+      ['Coherent receiver output SNR (γ = P_s / N₀B = 2·SNR_2B)', String.raw`\text{AM: } \gamma\,\frac{\mu^2\langle m^2\rangle}{1 + \mu^2\langle m^2\rangle}\cos^2\varphi \qquad \text{DSB-SC: } \gamma\cos^2\varphi \qquad \text{SSB: } \gamma`],
+      ['DSB-SC and SSB', String.raw`s_{\text{DSB}} = m(t)\cos(2\pi f_c t) \qquad s_{\text{SSB}} = m(t)\cos(2\pi f_c t) - \hat m(t)\sin(2\pi f_c t)`],
     ],
     look: ['A phase error φ scales the coherent output by cos φ: it vanishes at 90°.', 'The envelope detector matches the coherent one at high SNR and falls apart below a threshold.', 'The signal at the antenna looks hopeless at 10 dB because it carries noise from the whole simulated band; the front-end filter keeps only 2B of it.'],
   },
   digital: {
     what: 'Bits are grouped into symbols and mapped to Gray-coded points of BPSK, QPSK, 8-PSK or 16-QAM (unit average energy). The channel rotates each symbol by a phase and frequency offset and adds complex Gaussian noise; the receiver picks the nearest point.',
-    how: 'The cloud shows 400 random symbols. The BER point is a Monte Carlo run of 24 000 bits with a 95% error bar (with zero errors, the bar is the rule-of-three upper bound 3/N). “Measure the whole BER curve” runs 60 000 bits at every dB from 0 to 16. The I/Q plot shows raised-cosine pulses (roll-off 0.35). The eye diagram sends root-raised-cosine pulses through the channel with white noise on every sample; with the matched filter on, the receiver applies the same root-raised-cosine, so the pair is a raised cosine (no inter-symbol interference at the sampling instants) and the noise at each instant is exactly the σ the constellation uses. With it off you see the raw waveform: a little ISI and the noise of the whole sampled band.',
+    how: 'Every decision (the cloud, the message, the BER) goes through the waveform: root-raised-cosine pulses, the channel, white noise on every sample, and the matched filter, sampled at the chosen instant (0 = the centre of the eye); away from 0 the neighbouring symbols leak in. The passband plot multiplies I and Q by the carrier, with rectangular pulses as in the EGRE 201 PSK demo or raised-cosine pulses. The cloud shows 400 random symbols. The BER point is a Monte Carlo run of 12 000 bits through the same waveform receiver with a 95% error bar (with zero errors, the bar is the rule-of-three upper bound 3/N). “Measure the whole BER curve” runs 60 000 bits at every dB from 0 to 16. The I/Q plot shows raised-cosine pulses (roll-off 0.35). The eye diagram sends root-raised-cosine pulses through the channel with white noise on every sample; with the matched filter on, the receiver applies the same root-raised-cosine, so the pair is a raised cosine (no inter-symbol interference at the sampling instants) and the noise at each instant is exactly the σ the constellation uses. With it off you see the raw waveform: a little ISI and the noise of the whole sampled band.',
     eqs: [
       ['Energy and noise', String.raw`E_s = 1, \quad E_b = \frac{E_s}{k}, \quad N_0 = \frac{1}{k\,(E_b/N_0)}, \quad \sigma = \sqrt{N_0/2}\ \text{per dimension}`],
       ['BPSK and QPSK (exact)', String.raw`P_b = Q\!\left(\sqrt{2E_b/N_0}\right)`],

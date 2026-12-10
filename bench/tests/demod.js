@@ -1,6 +1,7 @@
 // The AM link: filters, noise level, receiver gains, output SNR against theory, threshold,
 // overmodulation and determinism.
-import { simulateLink, coherentOutputSnrDb, convertSnrDb, fftLowpass, fftBandpass, receiverBandwidth } from '../../core/demod.js';
+import { simulateLink, coherentOutputSnrDb, convertSnrDb, fftLowpass, fftBandpass, receiverBandwidth, txPower } from '../../core/demod.js';
+import { fft } from '../../core/special.js';
 import { MESSAGES } from '../../core/signals.js';
 
 const base = { kind: 'sine', fm: 1000, fc: 10000, fs: 4096000, N: 8192, seed: 4 };
@@ -98,6 +99,32 @@ export function demodChecks(check, mark) {
     const narrow = simulateLink({ ...base, kind: 'square', mu: 0.6, snrDb: 200, receiver: 'coherent', B: 3000 });
     check('B narrower than the message (square, W = 7 kHz) cuts it: distortion', narrow.outSnrDb < 15, true);
     check('default B is still 8 f_m (golden numbers unchanged)', simulateLink({ ...base, mu: 0.5, snrDb: 20 }).sigma, simulateLink({ ...base, mu: 0.5, snrDb: 20, B: 8000 }).sigma, 0);
+  }
+
+  mark('demod: DSB-SC and SSB');
+  {
+    for (const scheme of ['AM', 'DSB-SC', 'SSB']) {
+      const L = simulateLink({ ...long, scheme, mu: 0.8, snrDb: 10, receiver: 'coherent', seed: 9 });
+      check(`${scheme}, coherent: output SNR matches theory`, L.outSnrDb, coherentOutputSnrDb('sine', 1000, 0.8, 10, { B: 8000, ref: 8000, scheme }), 0.04);
+      let p = 0; for (const v of L.s) p += v * v; p /= L.s.length;
+      check(`${scheme}: transmitted power as txPower() says`, p, txPower(scheme, 'sine', 1000, 0.8), 1e-6);
+    }
+    const am = coherentOutputSnrDb('sine', 1000, 1, 10, { B: 8000, ref: 8000, scheme: 'AM' }), dsb = coherentOutputSnrDb('sine', 1000, 1, 10, { B: 8000, ref: 8000, scheme: 'DSB-SC' });
+    check('at the same SNR, DSB-SC beats AM at μ = 1 by 10 log 3 = 4.8 dB (the carrier carries no message)', dsb - am, 10 * Math.log10(3), 1e-9);
+    check('SSB and DSB-SC give the same output SNR (half the bandwidth, half the noise)', coherentOutputSnrDb('sine', 1000, 1, 10, { B: 8000, ref: 8000, scheme: 'SSB' }), dsb, 1e-12);
+    const spec = (x) => { const re = Float64Array.from(x), im = new Float64Array(x.length); fft(re, im); return (f) => 2 * Math.hypot(re[Math.round(f * x.length / long.fs)], im[Math.round(f * x.length / long.fs)]) / x.length; };
+    const sD = spec(simulateLink({ ...long, scheme: 'DSB-SC', mu: 1, snrDb: 300, receiver: 'coherent' }).s);
+    check('DSB-SC spectrum: no carrier, sidebands of 1/2', sD(10000) + Math.abs(sD(9000) - 0.5) + Math.abs(sD(11000) - 0.5), 0, 1e-9);
+    const sS = spec(simulateLink({ ...long, scheme: 'SSB', mu: 1, snrDb: 300, receiver: 'coherent' }).s);
+    check('SSB spectrum: upper sideband only', sS(9000) + sS(10000) + Math.abs(sS(11000) - 1), 0, 1e-9);
+    const envD = simulateLink({ ...long, scheme: 'DSB-SC', snrDb: 300, receiver: 'envelope' });
+    check('DSB-SC into an envelope detector: the message does not come out (gain ≈ 0)', Math.abs(envD.gain), 0, 0.02);
+    const envS = simulateLink({ ...long, scheme: 'SSB', snrDb: 300, receiver: 'envelope' });
+    check('single-tone SSB into an envelope detector: constant envelope, nothing out', Math.abs(envS.gain), 0, 0.02);
+    const ssbPhi = simulateLink({ ...long, scheme: 'SSB', snrDb: 300, receiver: 'coherent', phiDeg: 90 });
+    let pm = 0, ph = 0; for (let i = 0; i < ssbPhi.m.length; i++) { pm += ssbPhi.m[i] ** 2; ph += ssbPhi.mhat[i] ** 2; }
+    check('SSB with φ = 90°: same power out (phase-shifted message, not a weaker one)', ph / pm, 1, 0.03);
+    check('AM is the default: golden demod numbers unchanged', simulateLink({ ...base, mu: 0.7, snrDb: 20, seed: 5 }).outSnrDb, simulateLink({ ...base, scheme: 'AM', mu: 0.7, snrDb: 20, seed: 5 }).outSnrDb, 0);
   }
 
   mark('demod: determinism (share links reproduce the noise)');

@@ -80,6 +80,7 @@ export class Shell {
       el('h1', { text: tab.title }),
       el('p', { class: 'lead', text: tab.lead }),
     );
+    this.stageEl.dataset.cols = String(tab.columns ?? 2);
     tab.init(this, this.state);
     for (const card of tab.cards) {
       const fig = el('figure', { class: `card span-${card.span ?? 1}${card.rows ? ` rows-${card.rows}` : ''}`, 'data-card': card.id });

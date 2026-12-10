@@ -232,3 +232,86 @@ export function rrcLink(idx, cons, { sps = 16, alpha = 0.35, span = 8, ebN0Db, p
     mfI: convolveCentred(rI, h), mfQ: convolveCentred(rQ, h), h0,
   };
 }
+
+/**
+ * The waveform receiver, sampled: symbols → RRC pulses → phase/frequency offset → white noise →
+ * matched filter, evaluated only at the sampling instants k·sps + round(timing·sps).
+ * timing is the sampling offset in symbols (0 = the ideal instant, ±0.5 = halfway to the next).
+ * Returns the received points [[I, Q], ...], one per symbol, ready for decide().
+ * At timing 0 this is statistically the same as channel(); away from 0, the neighbouring
+ * symbols leak in (inter-symbol interference) and the cloud spreads.
+ */
+export function rrcReceive(idx, cons, { sps = 16, alpha = 0.35, span = 8, ebN0Db, phaseDeg = 0, freqOffset = 0, gauss, timing = 0 }) {
+  const h = rrcTaps(sps, alpha, span), c = span * sps, n = idx.length * sps;
+  const rI = new Float64Array(n), rQ = new Float64Array(n);
+  for (let s = 0; s < idx.length; s++) {
+    const [a, b] = cons.points[idx[s]], k = s * sps;
+    for (let j = Math.max(0, k - c); j <= Math.min(n - 1, k + c); j++) { const g = h[j - k + c]; rI[j] += a * g; rQ[j] += b * g; }
+  }
+  const sigma = noiseSigma(cons, ebN0Db);
+  for (let j = 0; j < n; j++) {
+    const ang = phaseDeg * Math.PI / 180 + 2 * Math.PI * freqOffset * (j / sps);
+    const co = Math.cos(ang), si = Math.sin(ang), i0 = rI[j], q0 = rQ[j];
+    rI[j] = i0 * co - q0 * si + sigma * gauss();
+    rQ[j] = i0 * si + q0 * co + sigma * gauss();
+  }
+  const off = Math.round(timing * sps), out = [];
+  for (let s = 0; s < idx.length; s++) {
+    const i = Math.min(n - 1, Math.max(0, s * sps + off));
+    let yi = 0, yq = 0;
+    for (let j = Math.max(0, i - c); j <= Math.min(n - 1, i + c); j++) { const g = h[i - j + c]; yi += rI[j] * g; yq += rQ[j] * g; }
+    out.push([yi, yq]);
+  }
+  return out;
+}
+
+/** Monte Carlo BER through the waveform receiver (see rrcReceive), with a sampling offset. */
+export function simulateBerWaveform(scheme, ebN0Db, { nBits = 24000, timing = 0, phaseDeg = 0, freqOffset = 0, seed = 7, sps = 16 } = {}) {
+  const cons = constellation(scheme);
+  const rnd = mulberry32(seed), gauss = gaussian(rnd);
+  const nSym = Math.ceil(nBits / cons.k);
+  const idx = Array.from({ length: nSym }, () => Math.floor(rnd() * cons.points.length));
+  const dec = decide(rrcReceive(idx, cons, { sps, ebN0Db, phaseDeg, freqOffset, gauss, timing }), cons);
+  let bitErrors = 0, symErrors = 0;
+  // the first and last few symbols see a truncated filter: leave them out of the count
+  const skip = 8, counted = nSym - 2 * skip;
+  for (let n = skip; n < nSym - skip; n++) {
+    if (dec[n] === idx[n]) continue;
+    symErrors++;
+    const a = cons.labels[idx[n]], b = cons.labels[dec[n]];
+    for (let j = 0; j < cons.k; j++) if (a[j] !== b[j]) bitErrors++;
+  }
+  const total = counted * cons.k;
+  return { nBits: total, bitErrors, ber: bitErrors / total, nSym: counted, symErrors };
+}
+
+/**
+ * Passband signal s(t) = I(t) cos(2π f_c t) − Q(t) sin(2π f_c t) for a symbol stream, with
+ * `cycles` carrier cycles per symbol. shape 'rect' holds each symbol for a whole period (as in
+ * the EGRE 201 PSK demo); 'rc' uses raised-cosine pulses. Returns { t (symbols), I, Q, s }.
+ */
+export function passband(idx, cons, { sps = 32, cycles = 3, shape = 'rect', alpha = 0.35 } = {}) {
+  const n = idx.length * sps;
+  let I, Q;
+  if (shape === 'rect') {
+    I = new Float64Array(n); Q = new Float64Array(n);
+    idx.forEach((s, k) => { I.fill(cons.points[s][0], k * sps, (k + 1) * sps); Q.fill(cons.points[s][1], k * sps, (k + 1) * sps); });
+  } else {
+    // centre the raised-cosine pulses mid-symbol so both shapes line up symbol for symbol
+    const pad = [...idx];
+    I = new Float64Array(n); Q = new Float64Array(n);
+    for (let s = 0; s < pad.length; s++) {
+      const [a, b] = cons.points[pad[s]], centre = s * sps + sps / 2;
+      for (let j = Math.max(0, Math.floor(centre - 4 * sps)); j < Math.min(n, Math.ceil(centre + 4 * sps)); j++) {
+        const g = raisedCosine((j - centre) / sps, alpha); I[j] += a * g; Q[j] += b * g;
+      }
+    }
+  }
+  const t = new Float64Array(n), s = new Float64Array(n);
+  for (let j = 0; j < n; j++) {
+    t[j] = j / sps;
+    const w = 2 * Math.PI * cycles * t[j];
+    s[j] = I[j] * Math.cos(w) - Q[j] * Math.sin(w);
+  }
+  return { t, I, Q, s };
+}

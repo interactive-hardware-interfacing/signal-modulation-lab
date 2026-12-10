@@ -113,6 +113,36 @@ export function digitalChecks(check, mark) {
     check('without it the noise is σ²/h₀² (the whole sampled band)', vr / v, 1 / clean.h0 ** 2, 0.15);
   }
 
+  mark('digital: sampling instant (waveform receiver)');
+  {
+    const cons = D.constellation('QPSK'), r = mulberry32(4), idx = Array.from({ length: 300 }, () => Math.floor(r() * 4));
+    const clean = D.rrcReceive(idx, cons, { ebN0Db: 300, gauss: gaussian(mulberry32(1)), timing: 0 });
+    let e0 = 0; for (let s = 10; s < 290; s++) e0 = Math.max(e0, Math.hypot(clean[s][0] - cons.points[idx[s]][0], clean[s][1] - cons.points[idx[s]][1]));
+    check('timing 0, no noise: every sample sits on its symbol', e0, 0, 0.01);
+    const off = D.rrcReceive(idx, cons, { ebN0Db: 300, gauss: gaussian(mulberry32(1)), timing: 0.25 });
+    let e1 = 0; for (let s = 10; s < 290; s++) e1 = Math.max(e1, Math.hypot(off[s][0] - cons.points[idx[s]][0], off[s][1] - cons.points[idx[s]][1]));
+    check('timing 0.25, no noise: neighbours leak in (ISI > 0.1)', e1 > 0.1, true);
+    let e = 0, n = 0;
+    for (let seed = 1; seed <= 4; seed++) { const s = D.simulateBerWaveform('QPSK', 6, { nBits: 100000, seed }); e += s.bitErrors; n += s.nBits; }
+    check('waveform receiver at timing 0: BER matches theory (QPSK, 6 dB)', e / n, D.berTheory('QPSK', 6), 0.05);
+    const bers = [0, 0.125, 0.25, 0.375].map((tm) => D.simulateBerWaveform('QPSK', 9, { nBits: 40000, seed: 2, timing: tm }).ber);
+    check('BER rises as the sample moves off the eye’s centre', bers.every((b, i) => i === 0 || b >= bers[i - 1]) && bers[3] > 20 * Math.max(bers[0], 1e-5), true);
+    const m = D.simulateBerWaveform('8-PSK', 8, { nBits: 9000, seed: 1, timing: -0.2 }), p = D.simulateBerWaveform('8-PSK', 8, { nBits: 9000, seed: 1, timing: 0.2 });
+    check('early and late sampling hurt about equally (±0.2 symbol)', m.ber / p.ber, 1, 0.5);
+  }
+
+  mark('digital: passband signal');
+  {
+    const c = D.constellation('BPSK'), pb = D.passband([1, 1, 0], c, { sps: 32, cycles: 3, shape: 'rect' });
+    check('rectangular BPSK: s = ±cos, constant envelope', pb.s.every((v, j) => Math.abs(Math.abs(v) - Math.abs(Math.cos(2 * Math.PI * 3 * pb.t[j]))) < 1e-12), true);
+    check('…and the carrier flips sign at the 1 → 0 change', Math.sign(pb.s[2 * 32]) !== Math.sign(pb.s[2 * 32 - 1]) || Math.abs(pb.s[2 * 32]) > 0.9, true);
+    const q = D.constellation('QPSK'), qp = D.passband([0, 2], q, { sps: 32, cycles: 3, shape: 'rect' });
+    let pk = 0; for (const v of qp.s) pk = Math.max(pk, Math.abs(v));
+    check('QPSK passband peak is the symbol magnitude 1', pk, 1, 1e-3);
+    const rc = D.passband([1, 0, 1, 0, 1], c, { sps: 32, shape: 'rc' });
+    check('raised-cosine passband: I passes through each symbol at mid-symbol', Math.abs(rc.I[2 * 32 + 16] - 1), 0, 0.02);
+  }
+
   mark('digital: pulse shaping');
   {
     check('raised cosine: 1 at t = 0', D.raisedCosine(0), 1, 1e-12);

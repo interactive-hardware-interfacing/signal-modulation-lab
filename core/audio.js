@@ -46,13 +46,13 @@ export function analogClip(scheme, k, kind, sr, seconds = 2.5) {
  * 330 Hz, nudged so a whole (even) number of periods fits the window and the receiver's exact
  * low-pass applies. Returns { received, recovered, fc, fm }.
  */
-export function demodClips({ kind, mu, snrDb, receiver, phiDeg, bOverFm = 8, snrRef = 'B' }, sr, N = 1 << 17, seed = 3) {
+export function demodClips({ scheme = 'AM', kind, mu, snrDb, receiver, phiDeg, bOverFm = 8, snrRef = 'B' }, sr, N = 1 << 17, seed = 3) {
   const fc = sr / 8;
   const cycles = 2 * Math.round(330 * N / sr / 2);
   const fm = cycles * sr / N;
   // the receiver bandwidth scales with the message, as in the plotted link (B = bOverFm · f_m)
   const B = Math.min(bOverFm * fm, 0.95 * fc);
-  const L = simulateLink({ kind, fm, fc, mu, snrDb, receiver, phiDeg, fs: sr, N, seed, B, snrRef });
+  const L = simulateLink({ scheme, kind, fm, fc, mu, snrDb, receiver, phiDeg, fs: sr, N, seed, B, snrRef });
   const received = normalize(Float32Array.from(L.rf), 0.25); // after the front-end band-pass
   // Scale the recovered message by the clean message's peak, not its own, so the cos φ fade
   // and the noise level are heard as they are.
