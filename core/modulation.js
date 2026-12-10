@@ -82,22 +82,43 @@ export function traces(p, fc, T, n) {
 /**
  * Spectrum of s(t) around f_c, from a DFT of g over one full message period (2 / f_m), so
  * every component lands exactly on a bin. Returns the one-sided line spectrum of s:
- * [{ f, amp }] with amp the cosine amplitude of that component.
+ * [{ f, amp, offset }] with amp the cosine amplitude of that component.
  * For FM with a sine message the amplitudes are |J_n(β)|.
+ *
+ * When the signal is wider than 2f_c, components of g land below 0 Hz. A real signal has no
+ * separate negative frequencies: Re{G e^{−j2π|f|t}} = Re{G* e^{j2π|f|t}}, so those components
+ * fold back onto |f| (conjugated) and add, coherently, to whatever is there. The returned array
+ * carries `foldedFraction` (power at or below 0 Hz before folding) and `folded` (above 0.1%).
  */
 export function spectrumLines(p, fc, { threshold = 1e-3, n = 4096 } = {}) {
   const T = 2 / p.fm;
   const re = new Float64Array(n), im = new Float64Array(n);
   for (let i = 0; i < n; i++) { const [a, b] = envelopeAt(p, i * T / n); re[i] = a; im[i] = b; }
   fft(re, im);
-  const df = 1 / T, out = [];
+  const df = 1 / T, bins = new Map();
+  let foldedPow = 0, totalPow = 0;
   for (let k = 0; k < n; k++) {
     const kk = k < n / 2 ? k : k - n;
-    const amp = Math.hypot(re[k], im[k]) / n;
     const f = fc + kk * df;
-    if (amp > threshold && f > 0) out.push({ f, amp, offset: kk * df });
+    let cr = re[k] / n, ci = im[k] / n;
+    totalPow += cr * cr + ci * ci;
+    if (f < 1e-9) foldedPow += cr * cr + ci * ci;
+    if (f < -1e-9) ci = -ci;
+    const key = Math.round(Math.abs(f) / df);
+    const o = bins.get(key) ?? { r: 0, i: 0, offset: kk * df };
+    o.r += cr; o.i += ci;
+    bins.set(key, o);
+  }
+  const out = [];
+  for (const [key, o] of bins) {
+    const f = key * df;
+    // at 0 Hz the component is a constant: only its real part survives
+    const amp = f === 0 ? Math.abs(o.r) : Math.hypot(o.r, o.i);
+    if (amp > threshold && f >= 0) out.push({ f, amp, offset: f - fc });
   }
   out.sort((a, b) => a.f - b.f);
+  out.foldedFraction = totalPow > 0 ? foldedPow / totalPow : 0;
+  out.folded = out.foldedFraction > 1e-3; // more than 0.1% of the power lands at or below 0 Hz
   return out;
 }
 

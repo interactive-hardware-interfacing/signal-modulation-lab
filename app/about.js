@@ -14,7 +14,7 @@ export const INFO = {
   },
   timefreq: {
     what: 'One signal in both domains at once. Pick a single pulse (an energy signal: rectangular, triangular, Gaussian, decaying exponential or sinc, width τ) or a periodic signal (a power signal: sine, two tones, square wave, pulse train, triangle, sawtooth, AM or FM tone, fundamental f₀). Then stretch it, delay it, or multiply it by a carrier, and see what each operation does to the waveform, to |Y(f)| and to the phase, with the original drawn faintly behind.',
-    how: 'Time in ms, frequency in kHz. A pulse’s spectrum is computed numerically: y(t) is sampled at 256 kHz over a 64 ms window (16 384 points), FFT’d, scaled by Δt and phase-corrected for the window’s start, giving X(f) every 15.6 Hz; the closed-form pair, with the same operations applied by the theorems, is drawn dashed on top (the bench checks they agree). A periodic signal’s lines are its Fourier-series coefficients c_n (n = −200 … 200), from an FFT over exactly one period, with the jumps of the square wave and pulse train set to their midpoint; the operations then move and rotate the lines exactly. The time traces are evaluated directly, dense enough for the fastest thing on screen. Energy and power are computed in both domains; widths are the shortest spans holding 99% of the energy (or power). Spectra are two-sided: a real signal’s magnitude is symmetric about f = 0.',
+    how: 'Time in ms, frequency in kHz. A pulse’s spectrum is computed numerically: y(t) is sampled at 256 kHz over a 64 ms window (16 384 points, at the middle of each interval so a jump falls between samples and a rectangle’s energy and area come out exact), FFT’d, scaled by Δt and phase-corrected for the window’s start, giving X(f) every 15.6 Hz; the closed-form pair, with the same operations applied by the theorems, is drawn dashed on top (the bench checks they agree). A periodic signal’s lines are its Fourier-series coefficients c_n (n = −200 … 200), from an FFT over exactly one period, with the jumps of the square wave and pulse train set to their midpoint; the operations then move and rotate the lines exactly. The time traces are evaluated directly, dense enough for the fastest thing on screen. Energy and power are computed in both domains; widths are the shortest spans holding 99% of the energy (or power). Spectra are two-sided: a real signal’s magnitude is symmetric about f = 0.',
     eqs: [
       ['Fourier transform pair (energy signals)', String.raw`X(f) = \int_{-\infty}^{\infty} x(t)\, e^{-j2\pi f t}\, dt, \qquad x(t) = \int_{-\infty}^{\infty} X(f)\, e^{\,j2\pi f t}\, df`],
       ['Fourier series (period T₀ = 1/f₀)', String.raw`x(t) = \sum_{n} c_n\, e^{\,j2\pi n f_0 t}, \qquad c_n = \frac{1}{T_0}\int_{0}^{T_0} x(t)\, e^{-j2\pi n f_0 t}\, dt`],
@@ -28,7 +28,7 @@ export const INFO = {
   },
   fft: {
     what: 'How a block of N samples becomes a spectrum. Pick a bin k: the samples are multiplied by that bin’s cosine and sine and added up; the same sum drawn as N little phasors laid tip to tail ends at X[k]. Doing this for every k gives the spectrum. Going back, the signal is rebuilt from its M strongest bins.',
-    how: 'The DFT is computed term by term (the slow way, so every term can be drawn); the bench checks it against the FFT. Amplitudes are one-sided and divided by the window’s sum, so a unit cosine on a bin reads 1 with any window. The rebuild uses the plain (unwindowed) DFT and evaluates the inverse sum between the samples too.',
+    how: 'Windows are in their periodic form (cosine series over N samples, not N − 1), the form for FFT analysis: a tone exactly on a bin then fills exactly three bins with Hann (½, 1, ½) and leaks nowhere else. The DFT is computed term by term (the slow way, so every term can be drawn); the bench checks it against the FFT. Amplitudes are one-sided and divided by the window’s sum, so a unit cosine on a bin reads 1 with any window. The rebuild uses the plain (unwindowed) DFT and evaluates the inverse sum between the samples too.',
     eqs: [
       ['The DFT: one correlation per bin', String.raw`X[k] = \sum_{n=0}^{N-1} x[n]\, w[n]\, e^{-j 2\pi k n / N} = \sum_n x[n] w[n] \cos\tfrac{2\pi k n}{N} \; - \; j \sum_n x[n] w[n] \sin\tfrac{2\pi k n}{N}`],
       ['Bin k is the frequency', String.raw`f_k = k\,\frac{f_s}{N}, \qquad k = 0, 1, \dots, N/2`],
@@ -71,10 +71,10 @@ export const INFO = {
     eqs: [
       ['Energy and noise', String.raw`E_s = 1, \quad E_b = \frac{E_s}{k}, \quad N_0 = \frac{1}{k\,(E_b/N_0)}, \quad \sigma = \sqrt{N_0/2}\ \text{per dimension}`],
       ['BPSK and QPSK (exact)', String.raw`P_b = Q\!\left(\sqrt{2E_b/N_0}\right)`],
-      ['8-PSK (nearest-neighbour approximation)', String.raw`P_b \approx \tfrac{2}{3}\, Q\!\left(\sqrt{6E_b/N_0}\,\sin\tfrac{\pi}{8}\right)`],
-      ['16-QAM (nearest-neighbour approximation)', String.raw`P_b \approx \tfrac{3}{4}\, Q\!\left(\sqrt{0.8\,E_b/N_0}\right)`],
-      ['Square M-QAM, k = log₂M bits (nearest-neighbour approximation; 64- and 256-QAM simulate 7–10% above it at moderate E_b/N₀)', String.raw`P_b \approx \frac{4}{k}\left(1 - \frac{1}{\sqrt M}\right) Q\!\left(\sqrt{\frac{3k}{M-1}\,\frac{E_b}{N_0}}\right)`],
-      ['OOK and unipolar 4-ASK (threshold half way, E_b = average energy per bit)', String.raw`P_b^{\text{OOK}} = Q\!\left(\sqrt{E_b/N_0}\right), \qquad P_b^{\text{4-ASK}} \approx \tfrac{3}{4}\, Q\!\left(\sqrt{\tfrac{E_b/N_0}{3.5}}\right)`],
+      ['Square M-QAM and 4-ASK (exact: each axis is a Gray-coded PAM; sum over every level i sent and region j decided, d_H = bits that differ)', String.raw`P_b = \frac{1}{L \log_2 L} \sum_{i} \sum_{j \ne i} d_H(i, j) \left[ Q\!\left(\frac{t_j - a_i}{\sigma}\right) - Q\!\left(\frac{t_{j+1} - a_i}{\sigma}\right) \right]`],
+      ['8-PSK (exact: integrate the received phase’s density over each decision sector, γ = E_s/N₀)', String.raw`p(\theta) = \frac{e^{-\gamma}}{2\pi} + \frac{\sqrt{\gamma}\cos\theta}{2\sqrt{\pi}}\, e^{-\gamma \sin^2\theta}\, \operatorname{erfc}\!\left(-\sqrt{\gamma}\cos\theta\right), \qquad P_b = \tfrac{1}{3} \sum_{j} d_H(0, j) \int_{\text{sector } j} p(\theta)\, d\theta`],
+      ['The familiar nearest-neighbour approximations (not drawn: 30% low for 256-QAM at 0 dB, within 1% above about 10 dB)', String.raw`P_b^{\text{M-QAM}} \approx \frac{4}{k}\left(1 - \frac{1}{\sqrt M}\right) Q\!\left(\sqrt{\frac{3k}{M-1}\,\frac{E_b}{N_0}}\right), \qquad P_b^{\text{8-PSK}} \approx \tfrac{2}{3}\, Q\!\left(\sqrt{6E_b/N_0}\,\sin\tfrac{\pi}{8}\right)`],
+      ['OOK (exact; threshold half way, E_b = average energy per bit)', String.raw`P_b^{\text{OOK}} = Q\!\left(\sqrt{E_b/N_0}\right)`],
       ['DBPSK (exact, differentially coherent detection)', String.raw`P_b = \tfrac{1}{2}\, e^{-E_b/N_0}`],
       ['π/4-DQPSK (exact, Gray coded; Q₁ is the Marcum Q function)', String.raw`P_b = Q_1(a, b) - \tfrac{1}{2} I_0(ab)\, e^{-(a^2+b^2)/2}, \quad a, b = \sqrt{2\tfrac{E_b}{N_0}\left(1 \mp \tfrac{1}{\sqrt2}\right)}`],
       ['O-QPSK (exact: the half-symbol delay changes the envelope, not the error rate)', String.raw`P_b = Q\!\left(\sqrt{2E_b/N_0}\right)`],
@@ -122,7 +122,7 @@ export const INFO = {
   },
   sampling: {
     what: 'A tone (or two) is sampled at f_s. The page shows the samples, the band-limited signal they describe, the spectrum an ADC would report, where any input frequency lands, and a chirp’s spectrogram.',
-    how: 'The reconstruction is Whittaker–Shannon (sinc) interpolation of the samples. The spectrum is a 1024-point FFT with the chosen window, scaled so a full-scale sine reads 0 dB. The spectrogram is a 128-point Hann short-time FFT of a linear chirp from 0 to 20 kHz over 1 s.',
+    how: 'The reconstruction is Whittaker–Shannon (sinc) interpolation of the samples. The spectrum is a 1024-point FFT with the chosen window (in its periodic form, as for any FFT analysis), scaled so a full-scale sine reads 0 dB. The spectrogram is a 128-point Hann short-time FFT of a linear chirp from 0 to 20 kHz over 1 s.',
     eqs: [
       ['Measured (alias) frequency, always in [0, f_s/2]', String.raw`f_a = \left| f_0 - f_s \cdot \operatorname{round}\!\left(\frac{f_0}{f_s}\right) \right|`],
       ['Nyquist zone', String.raw`z = \left\lfloor \frac{f_0}{f_s/2} \right\rfloor + 1`],

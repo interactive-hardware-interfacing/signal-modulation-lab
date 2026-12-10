@@ -1,5 +1,6 @@
 // Sampling: alias frequency and zones, reconstruction, windowed spectra, the chirp spectrogram.
 import * as S from '../../core/sampling.js';
+import { fft } from '../../core/special.js';
 
 export function samplingChecks(check, mark) {
   mark('sampling: aliasing');
@@ -47,8 +48,19 @@ export function samplingChecks(check, mark) {
     const sp = S.spectrumDb(onBin, fs, 'hann');
     check('frequency axis spacing f_s/N', sp.f[1] - sp.f[0], fs / n, 1e-12);
     check('one-sided: N/2 + 1 bins up to f_s/2', sp.f.length === n / 2 + 1 && sp.f[n / 2] === fs / 2, true);
-    const w = S.windowFn('hann', 9);
-    check('Hann window is 0 at the ends and 1 in the middle', w[0] + w[8] + Math.abs(w[4] - 1), 0, 1e-12);
+    const w = S.windowFn('hann', 8);
+    check('Hann window (periodic): 0 at n = 0, 1 at n = N/2, w[n] = w[N − n]', w[0] + Math.abs(w[4] - 1) + Math.abs(w[1] - w[7]) + Math.abs(w[3] - w[5]), 0, 1e-12);
+    // the reason for the periodic form: a tone exactly on a bin lands in exactly three bins
+    const N = 32, x = Float64Array.from({ length: N }, (_, i) => Math.cos(2 * Math.PI * 3 * i / N)), hw = S.windowFn('hann', N);
+    const re = Float64Array.from(x, (v, i) => v * hw[i]), im = new Float64Array(N);
+    fft(re, im);
+    const mag = Array.from(re, (r, k) => Math.hypot(r, im[k]));
+    check('periodic Hann, tone on bin 3: bins 2, 3, 4 are ½ : 1 : ½', Math.abs(mag[2] / mag[3] - 0.5) + Math.abs(mag[4] / mag[3] - 0.5), 0, 1e-12);
+    check('…and every other bin up to N/2 is empty (no leakage)', Math.max(...mag.slice(5, 17), mag[0], mag[1]) / mag[3], 0, 1e-12);
+    for (const k of ['hann', 'blackman']) {
+      const wv = S.windowFn(k, 64);
+      check(`${k}: periodic form matches its cosine series over N (not N − 1)`, wv[16], k === 'hann' ? 0.5 : 0.42 - 0.5 * Math.cos(Math.PI / 2) + 0.08 * Math.cos(Math.PI), 1e-12);
+    }
   }
 
   mark('sampling: chirp spectrogram');

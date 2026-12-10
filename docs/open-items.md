@@ -53,13 +53,13 @@ from 256-QAM as the SNR drops) as a guided exercise.
 
 These are deliberate, but an instructor should agree with them before students use the lab.
 
-- [ ] **BER theory curves (next).** 8-PSK, 16-, 64- and 256-QAM and 4-ASK use the
-      nearest-neighbour approximation, accurate above roughly 5 dB; 64- and 256-QAM simulate
-      7–10% above it at moderate E_b/N₀. BPSK, QPSK, O-QPSK, OOK, DBPSK and π/4-DQPSK are exact.
-      Review whether to show exact (or tighter) expressions for the approximated ones, and the
-      DSSS jammer-as-noise approximation.
-- [ ] **SSB is upper sideband only**; PM's Carson bandwidth uses an upper bound on the deviation for
-      non-sine messages.
+- [x] **BER theory curves.** Reviewed in the December 2026 audit (`docs/audit-2026-12.md`): every
+      digital theory curve is now exact. 8-PSK, 16/64/256-QAM and 4-ASK used the nearest-neighbour
+      approximation, which was 30% low for 256-QAM at 0 dB.
+- [ ] **DSSS theory** still treats the jammer as Gaussian noise after despreading (labelled as such);
+      it is close for a narrow jammer and a long code, and the simulated points show where it is not.
+- [ ] **SSB is upper sideband only.** (PM's Carson bandwidth is exact for the lab's three messages:
+      their harmonics' slopes all peak together, so k_p·Σ|a_i|f_i is the true peak deviation.)
 - [ ] **Square message** is truncated at the 7th harmonic (so AM with μ just under 1 overmodulates
       on the Gibbs overshoot; the warning is correct, but it can surprise).
 

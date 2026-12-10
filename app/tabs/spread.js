@@ -69,7 +69,7 @@ export default {
     this.lr = el('div', {},
       slider('Spreading factor SF (bits per chirp)', this.sf, { min: 7, max: 10, step: 1, fmt: (v) => `SF ${v} (${1 << v} chips)`, onInput: (v) => { this.sf = v; shell.update(); } }),
       slider('SNR (in the whole band)', this.snr, { min: -25, max: 10, step: 0.5, fmt: (v) => `${(+v).toFixed(1)} dB`, onInput: (v) => { this.snr = v; shell.update(); }, hint: 'Negative: the signal is weaker than the noise.' }),
-      slider('Symbol to inspect', this.look, { min: 1, max: 40, step: 1, fmt: (v) => `#${v}`, onInput: (v) => { this.look = v; shell.update(); } }));
+      this.lookCtl = slider('Symbol to inspect', this.look, { min: 1, max: 40, step: 1, fmt: (v) => `#${v}`, onInput: (v) => { this.look = v; shell.update(); } }));
     c.append(this.ds, this.lr);
     c.append(el('div', { class: 'row' }, button('New noise', () => { this.seed = (this.seed % 999983) + 1; this.dberKey = null; shell.update(); }, 'btn btn-small btn-quiet')));
     this.show();
@@ -118,7 +118,10 @@ export default {
     this.syms = S.bitsToChirps(this.bits || '0', SF);
     this.L = S.loraLink(this.syms, { SF, snrDb: this.snr, seed: this.seed });
     this.rxBits = S.chirpsToBits(this.L.dec, SF);
-    this.look = Math.min(this.look, this.syms.length);
+    this.look = Math.max(1, Math.min(this.look, this.syms.length));
+    // the slider must not offer symbols that were never sent (it showed #31 while the plot showed #10)
+    if (this.lookCtl && +this.lookCtl.input.max !== Math.max(1, this.syms.length)) { this.lookCtl.input.max = Math.max(1, this.syms.length); this.lookCtl.set(this.look); }
+    else if (this.lookCtl && +this.lookCtl.input.value !== this.look) this.lookCtl.set(this.look);
     // spectrogram of the first symbols: complex short-time FFT
     const nShow = Math.min(5, this.syms.length), nfft = 32, hop = 8, frames = [];
     for (let s = 0; s < nShow; s++) {

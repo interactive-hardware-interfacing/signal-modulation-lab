@@ -53,7 +53,7 @@ export class Shell {
     this.tabButtons = [...this.tabsEl.querySelectorAll('.tab')];
     document.getElementById('share-btn').addEventListener('click', () => this.share());
     document.getElementById('reset-btn').addEventListener('click', () => this.reset());
-    // "Report a problem" opens the bug form with this view's share link and the build tag filled in
+    // "Report" opens the bug form with this view's share link and the build tag filled in
     const report = document.getElementById('report-btn');
     const fillReport = () => { report.href = reportUrl(this.tab ? this.syncUrl() : location.href); };
     report.addEventListener('pointerdown', fillReport);

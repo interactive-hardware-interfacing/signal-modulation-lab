@@ -2,13 +2,14 @@
   "name": "signal-modulation-lab",
   "version": "0.1.0",
   "private": true,
-  "description": "Browser simulations of modulation, demodulation, digital constellations, BER and sampling",
+  "description": "Browser teaching lab for communication systems: AM/FM/PM, demodulation, digital modulation and BER, GFSK, OFDM, spread spectrum, sampling, time and frequency, and the FFT",
   "type": "module",
   "scripts": {
     "test": "node bench/run.js",
     "test:quiet": "node bench/run.js --quiet",
     "freeze": "node bench/run.js --freeze",
     "smoke": "node bench/smoke.mjs",
+    "verify": "node bench/audit/dump.mjs > bench/audit/lab.json && python3 bench/audit/ref.py && node bench/audit/browser.mjs",
     "serve": "python3 -m http.server 8000"
   },
   "license": "GPL-2.0-only"

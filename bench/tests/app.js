@@ -58,6 +58,15 @@ export function appChecks(check, mark) {
     check('overview PSK bits: only 0/1 kept, 16 max, never empty', sanitizeBits('1<b>0x1') === '101' && sanitizeBits('1'.repeat(40)).length === 16 && sanitizeBits('abc') === '10110', true);
   }
 
+  mark('app: issue forms know every tab');
+  for (const form of ['bug_report.yml', 'wrong_result.yml']) {
+    const y = readFileSync(join(ROOT, '.github', 'ISSUE_TEMPLATE', form), 'utf8');
+    const missing = TABS.map((t) => t.short ?? t.title).filter((name) => !y.includes(`        - ${name}\n`));
+    check(`${form}: the Tab dropdown lists every tab by its top-bar name${missing.length ? ` (missing: ${missing.join(', ')})` : ''}`, missing.length, 0, 0);
+  }
+  for (const f of readdirSync(join(ROOT, '.github', 'ISSUE_TEMPLATE')))
+    check(`${f}: refers to the buttons by their current names`, /Share link"|\*\*Share link\*\*|Report a problem/.test(readFileSync(join(ROOT, '.github', 'ISSUE_TEMPLATE', f), 'utf8')), false);
+
   mark('app: themes');
   {
     const l = Object.keys(PALETTES.light).sort().join(), d = Object.keys(PALETTES.dark).sort().join();

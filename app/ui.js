@@ -98,4 +98,8 @@ export function button(text, onClick, cls = 'btn') {
 }
 
 export const fmtKHz = (v) => `${+(+v).toFixed(2)} kHz`;
-export const fmtDb = (v) => `${+(+v).toFixed(1)} dB`;
+
+/** toFixed without a negative zero: −0.0004 to 3 places reads "0.000", not "-0.000". */
+export function fixed(v, digits = 0) {
+  return (Math.abs(v) < 0.5 * 10 ** -digits ? 0 : v).toFixed(digits);
+}

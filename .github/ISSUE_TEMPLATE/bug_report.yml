@@ -6,18 +6,25 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for reporting. The quickest fix starts from a **share link**: press **Share link** at the top right of the lab and paste it below. It restores every slider and the exact noise you saw.
+        Thanks for reporting. The quickest fix starts from a **share link**: press **Share** at the top right of the lab and paste it below. It restores every slider and the exact noise you saw.
         If a number looks wrong but nothing is broken, use **A number or plot looks wrong** instead.
   - type: dropdown
     id: tab
     attributes:
       label: Tab
+      description: As named in the lab's top bar.
       options:
-        - Analog modulation
-        - Demodulation
-        - Digital modulation
-        - Sampling and aliasing
-        - About page
+        - Overview
+        - Analog
+        - Demod
+        - Digital
+        - GFSK
+        - OFDM
+        - Spread
+        - Sampling
+        - Time↔Freq
+        - FFT
+        - About
         - Whole page / several tabs
     validations:
       required: true
@@ -25,7 +32,7 @@ body:
     id: share_link
     attributes:
       label: Share link
-      description: Press "Share link" in the lab and paste it here.
+      description: Press "Share" in the lab and paste it here.
       placeholder: https://interactive-hardware-interfacing.github.io/signal-modulation-lab/?tab=...
     validations:
       required: true

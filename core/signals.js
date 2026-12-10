@@ -49,9 +49,3 @@ export function evalIntegral(tn, t) {
   for (const [f, a] of tn) s += a * Math.sin(2 * Math.PI * f * t) / (2 * Math.PI * f);
   return s;
 }
-
-export function linspace(a, b, n) {
-  const out = new Float64Array(n);
-  for (let i = 0; i < n; i++) out[i] = a + (b - a) * i / (n - 1);
-  return out;
-}

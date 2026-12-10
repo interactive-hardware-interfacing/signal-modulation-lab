@@ -281,7 +281,7 @@ export default {
     const out = [
       { label: 'Bits per symbol', value: String(cons.k) },
       { label: 'Data rate at 1 kBd', value: `${cons.k} kbit/s` },
-      { label: 'BER, theory', value: th.toExponential(2), note: ['64-QAM', '256-QAM', '8-PSK', '16-QAM', '4-ASK'].includes(this.s) ? 'nearest-neighbour approximation' : 'exact' },
+      { label: 'BER, theory', value: th.toExponential(2), note: 'exact' },
       { label: `BER, simulated (${b.nBits.toLocaleString()} bits)`, value: b.bitErrors ? b.ber.toExponential(2) : `< ${(3 / b.nBits).toExponential(0)}` },
       { label: `Cloud: symbols with a wrong bit`, value: `${cloudErr} of ${this.cloudOk.length}` },
       { label: 'Noise σ per dimension', value: D.noiseSigma(cons, this.eb).toFixed(3) },

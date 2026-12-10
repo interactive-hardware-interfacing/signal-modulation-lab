@@ -19,7 +19,7 @@
 
 ## Sharing a set-up
 
-Set the controls, press **Share link**, and paste the link into the assignment. The link
+Set the controls, press **Share**, and paste the link into the assignment. The link
 carries every control and the noise seed, so every student sees the same cloud, the same noisy
 trace and the same garbled message.
 

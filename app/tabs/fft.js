@@ -4,7 +4,7 @@
 
 import * as F from '../../core/dft.js';
 import { WINDOWS } from '../../core/sampling.js';
-import { slider, select, checkbox, button, el } from '../ui.js';
+import { slider, select, checkbox, button, el, fixed } from '../ui.js';
 import { getNum, getStr, getBool, toCsv } from '../state.js';
 import { COLORS } from '../plot.js';
 
@@ -35,7 +35,7 @@ export default {
   init(shell, st) {
     this.kind = getStr(st, 'ft_sig', 'tone', F.SIGNALS.map((s) => s[0]));
     this.N = Number(getStr(st, 'ft_n', '32', SIZES));
-    this.f = getNum(st, 'ft_f', 3, 0, 64);
+    this.f = getNum(st, 'ft_f', 3, 0, 128); // ranges of the largest N; clamp() narrows them
     this.k = Math.round(getNum(st, 'ft_k', 3, 0, 64));
     this.M = Math.round(getNum(st, 'ft_m', 2, 1, 65));
     this.win = getStr(st, 'ft_w', 'rect', WINDOWS.map((w) => w[0]));
@@ -113,7 +113,9 @@ export default {
       P.points(xs.slice(1, -1), ys.slice(1, -1), { color: COLORS.blue, r: 2.2 });
       P.segment(0, 0, px, py, { color: COLORS.red, width: 3 });
       P.points([px], [py], { color: COLORS.red, r: 5 });
-      P.text(px, py, `X[${k}] = ${Math.hypot(px, py).toFixed(2)} ∠ ${(Math.atan2(py, px) * 180 / Math.PI).toFixed(0)}°`, { dx: 8, dy: -10, color: COLORS.red, bg: COLORS.labelBg, font: '600 12px system-ui, sans-serif' });
+      // keep the label inside the plot: put it on whichever side of the point has room
+      const right = P.X(px) > (P.px.l + P.px.r) / 2;
+      P.text(px, py, `X[${k}] = ${fixed(Math.hypot(px, py), 2)} ∠ ${fixed(Math.atan2(py, px) * 180 / Math.PI, 0)}°`, { dx: right ? -8 : 8, dy: -12, align: right ? 'right' : 'left', color: COLORS.red, bg: COLORS.labelBg, font: '600 12px system-ui, sans-serif' });
     } else if (id === 'spec') {
       const ks = Array.from({ length: N / 2 + 1 }, (_, i) => i);
       const vals = this.db ? Array.from(this.A, (v) => 20 * Math.log10(Math.max(v, 1e-6))) : Array.from(this.A);
@@ -135,8 +137,8 @@ export default {
     const { N, k } = this, X = this.X;
     const binHz = 'f_s / N';
     const out = [
-      { label: `X[${k}]`, value: `${X.re[k].toFixed(3)} ${X.im[k] < 0 ? '−' : '+'} j${Math.abs(X.im[k]).toFixed(3)}` },
-      { label: `|X[${k}]|, phase`, value: `${Math.hypot(X.re[k], X.im[k]).toFixed(3)}, ${(Math.atan2(X.im[k], X.re[k]) * 180 / Math.PI).toFixed(1)}°` },
+      { label: `X[${k}]`, value: `${fixed(X.re[k], 3)} ${X.im[k] < -5e-4 ? '−' : '+'} j${fixed(Math.abs(X.im[k]), 3)}` },
+      { label: `|X[${k}]|, phase`, value: `${fixed(Math.hypot(X.re[k], X.im[k]), 3)}, ${Math.hypot(X.re[k], X.im[k]) < 5e-4 ? '—' : `${fixed(Math.atan2(X.im[k], X.re[k]) * 180 / Math.PI, 1)}°`}` },
       { label: `Amplitude at bin ${k}`, value: this.A[k].toFixed(3) },
       { label: 'Bin spacing', value: binHz },
       { label: 'Bins kept in the rebuild', value: `${this.M} of ${N / 2 + 1}` },

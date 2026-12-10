@@ -3,7 +3,7 @@
 // drawn faintly behind, so the change is the thing you see.
 
 import * as TF from '../../core/timefreq.js';
-import { slider, select, segmented, checkbox, button, el } from '../ui.js';
+import { slider, select, segmented, checkbox, button, el, fixed } from '../ui.js';
 import { getNum, getStr, getBool, toCsv } from '../state.js';
 import { COLORS } from '../plot.js';
 
@@ -188,7 +188,9 @@ export default {
         for (let j = 0; j < S.f.length; j++) {
           if (Math.abs(S.f[j]) > F * 1.02) continue;
           const m = Math.hypot(S.re[j], S.im[j]);
-          let d = m > 0.01 * pk ? Math.atan2(S.im[j], S.re[j]) * DEG : NaN;
+          // a real spectrum (|Im| at rounding level) has phase 0° or 180°: show it as such, not as ±180° noise
+          const imv = Math.abs(S.im[j]) < 1e-9 * pk ? 0 : S.im[j];
+          let d = m > 0.01 * pk ? Math.atan2(imv, S.re[j]) * DEG : NaN;
           if (prev !== null && Number.isFinite(d) && Math.abs(d - prev) > 180) { f.push(S.f[j]); ph.push(NaN); }
           f.push(S.f[j]); ph.push(d); prev = Number.isFinite(d) ? d : null;
         }
@@ -197,7 +199,7 @@ export default {
           const xs = [], ys = []; let pv = null;
           for (let i = 0; i <= 1200; i++) {
             const fq = -F + (2 * F * i) / 1200, [r, im] = TF.pulseTransform(this.pid, fq, { width: this.w, ...this.ops });
-            const d = Math.hypot(r, im) > 0.01 * pk ? Math.atan2(im, r) * DEG : NaN;
+            const d = Math.hypot(r, im) > 0.01 * pk ? Math.atan2(Math.abs(im) < 1e-12 * pk ? 0 : im, r) * DEG : NaN;
             if (pv !== null && Number.isFinite(d) && Math.abs(d - pv) > 180) { xs.push(fq); ys.push(NaN); }
             xs.push(fq); ys.push(d); pv = Number.isFinite(d) ? d : null;
           }
@@ -244,7 +246,7 @@ export default {
       out.push(
         { label: 'Energy, from y(t)', value: this.Et.toFixed(4), note: '∫|y(t)|² dt (amplitude² · ms)' },
         { label: 'Energy, from Y(f)', value: this.Ef.toFixed(4), note: '∫|Y(f)|² df: equal (Parseval)' },
-        { label: 'Area under y(t) = Y(0)', value: this.area.toFixed(4) },
+        { label: 'Area under y(t) = Y(0)', value: fixed(this.area, 4) },
         { label: 'Duration holding 99% of the energy', value: fmtMs(this.dur, 3) },
         { label: 'Bandwidth holding 99% (−B … B)', value: `B = ${fmtK(this.bw, 3)}` },
         { label: 'Duration × bandwidth', value: (this.dur * this.bw).toFixed(3), note: 'unchanged by stretching' },

@@ -60,7 +60,7 @@ export default {
     this.muCtl.setDisabled(this.tx !== 'AM');
     c.append(this.muCtl);
     c.append(slider('Channel SNR', this.snr, { min: -10, max: 40, step: 1, fmt: (v) => `${v} dB`, onInput: (v) => { this.snr = v; shell.update(); } }));
-    c.append(select('SNR is measured in', [['B', 'the receiver band 2B (pre-detection)'], ['W', 'the message band 2W (textbook baseband)']], this.ref, (v) => { this.ref = v; shell.update(); }));
+    c.append(select('SNR is measured in', [['B', 'receiver band 2B'], ['W', 'message band 2W (textbook)']], this.ref, (v) => { this.ref = v; shell.update(); }));
     c.append(slider('Receiver bandwidth B', this.bw, { min: 1, max: 9.5, step: 0.5, fmt: (v) => `${(+v).toFixed(1)} kHz`, onInput: (v) => { this.bw = v; shell.update(); }, hint: 'Front-end band-pass f_c ± B and audio low-pass B. Wider lets in more noise; narrower than the message cuts the message.' }));
     this.phiCtl = slider('Local oscillator phase error φ', this.phi, { min: 0, max: 180, step: 5, fmt: (v) => `${v}°`, onInput: (v) => { this.phi = v; shell.update(); }, hint: 'Coherent detector only: its local oscillator is cos(2π f_c t + φ).' });
     this.phiCtl.setDisabled(this.rxType !== 'coherent');
@@ -152,9 +152,9 @@ export default {
       { label: 'Output SNR (measured)', value: L.outSnrDb < -60 ? '< −60 dB' : `${L.outSnrDb.toFixed(1)} dB`, note: 'noise + distortion after the gain is taken out, over 128 message periods' },
       coh
         ? (this.tx === 'SSB'
-          ? { label: 'Theory 2·SNR_2B (at φ = 0)', value: `${this.theory.toFixed(1)} dB` }
-          : { label: this.tx === 'AM' ? 'Theory 2μ²P_m/(1+μ²P_m)·SNR_2B·cos²φ' : 'Theory 2·SNR_2B·cos²φ', value: Number.isFinite(this.theoryPhi) ? `${this.theoryPhi.toFixed(1)} dB` : '−∞ dB' })
-        : { label: 'A coherent receiver would get', value: `${this.theory.toFixed(1)} dB`, note: this.tx === 'AM' ? '2μ²P_m/(1+μ²P_m)·SNR_2B' : '2·SNR_2B' },
+          ? { label: 'Theory 2·SNR_2B (at φ = 0)', value: Number.isFinite(this.theory) ? `${this.theory.toFixed(1)} dB` : '−∞ dB' }
+          : { label: this.tx === 'AM' ? 'Theory 2μ²P_m/(1+μ²P_m)·SNR_2B·cos²φ' : 'Theory 2·SNR_2B·cos²φ', value: Number.isFinite(this.theoryPhi) ? `${this.theoryPhi.toFixed(1)} dB` : this.tx === 'AM' && this.mu === 0 ? '−∞ dB (μ = 0: no message)' : '−∞ dB' })
+        : { label: 'A coherent receiver would get', value: Number.isFinite(this.theory) ? `${this.theory.toFixed(1)} dB` : '−∞ dB (μ = 0: no message)', note: this.tx === 'AM' ? '2μ²P_m/(1+μ²P_m)·SNR_2B' : '2·SNR_2B' },
       { label: 'Output gain', value: L.gain.toFixed(3), note: coh ? 'cos φ, slightly less from the filter edge' : '' },
     ];
     if (coh) out.push({ label: 'cos φ', value: Math.cos(this.phi * Math.PI / 180).toFixed(3) });

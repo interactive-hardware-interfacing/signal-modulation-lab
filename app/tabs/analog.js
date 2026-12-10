@@ -151,6 +151,7 @@ export default {
     }
     out.push({ label: 'Lines above 0.001', value: String(this.lines.length) });
     if (this.over) out.push({ warn: 'Overmodulated: 1 + μm(t) goes negative, so the envelope no longer follows the message.' });
+    if (this.lines.folded) out.push({ warn: 'The spectrum reaches 0 Hz: this signal is wider than 2f_c, so the part of the lower sideband below 0 Hz folds back onto positive frequencies and mixes with the rest (a real signal has no separate negative frequencies). The lines shown include the fold; raise f_c to pull them apart.' });
     if (this.fcHz < 2 * this.W && this.s !== 'FM' && this.s !== 'PM') out.push({ warn: 'f_c is below 2W: the envelope can no longer be read off the waveform cleanly.' });
     return out;
   },

@@ -145,6 +145,13 @@ export function digitalChecks(check, mark) {
       const approx = ['64-QAM', '256-QAM', '8-PSK', '4-ASK', '16-QAM'].includes(s);
       check(`${s} at ${eb[s]} dB: waveform modem BER matches theory${approx ? ' (nearest-neighbour approx.)' : ' (exact)'}`, e / n, D.berTheory(s, eb[s]), approx ? 0.2 : 0.15);
     }
+    // exact theory against an independent reference (NumPy/SciPy: Cho–Yoon exact M-QAM, and 1.2 M-bit
+    // Monte Carlo for 8-PSK and 4-ASK; docs/audit-2026-12.md)
+    for (const [s, eb, ref, tol] of [['16-QAM', 0, 0.1410, 2e-3], ['64-QAM', 0, 0.1998, 2e-3], ['256-QAM', 0, 0.2546, 2e-3], ['256-QAM', 6, 0.1411, 2e-3], ['8-PSK', 0, 0.1231, 0.01], ['8-PSK', 6, 0.02068, 0.015], ['4-ASK', 0, 0.2487, 0.005]])
+      check(`${s} at ${eb} dB: exact theory matches the independent reference`, D.berTheory(s, eb), ref, tol);
+    check('the nearest-neighbour approximation is 30% low for 256-QAM at 0 dB (why the exact curve is drawn)', D.berNearestNeighbour('256-QAM', 0) / D.berTheory('256-QAM', 0), 0.70, 0.02);
+    check('…and indistinguishable from exact by 12 dB', D.berNearestNeighbour('256-QAM', 12) / D.berTheory('256-QAM', 12), 1, 0.002);
+    { let s = 0; for (const v of D.pskSectorProbs(8, 3)) s += v; check('8-PSK phase density integrates to 1', s, 1, 1e-6); }
     check('Marcum Q₁(0, b) = e^{−b²/2}', D.marcumQ1(0, 1.5), Math.exp(-1.125), 1e-7);
     check('Marcum Q₁(a, 0) = 1', D.marcumQ1(2, 0), 1, 1e-6);
     check('I₀e(0) = 1, I₀e(20) by the asymptotic series', D.besselI0e(0) + Math.abs(D.besselI0e(20) - 0.0897803119), 1, 1e-7);

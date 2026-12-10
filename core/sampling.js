@@ -32,10 +32,16 @@ export function sincInterpolate(samples, fs, n0, t) {
 
 export const WINDOWS = [['rect', 'Rectangular'], ['hann', 'Hann'], ['blackman', 'Blackman']];
 
+/**
+ * Window of length n in the periodic (DFT-even) form used for spectral analysis: one period of
+ * the window's cosine series over n samples (scipy's get_window default, MATLAB's
+ * hann(n, 'periodic')). A tone exactly on a bin then lands in exactly three bins (½, 1, ½ for
+ * Hann) instead of leaking a little into all of them as the symmetric (n − 1) form does.
+ */
 export function windowFn(kind, n) {
   const w = new Float64Array(n);
   for (let i = 0; i < n; i++) {
-    const x = 2 * Math.PI * i / (n - 1);
+    const x = 2 * Math.PI * i / n;
     w[i] = kind === 'hann' ? 0.5 - 0.5 * Math.cos(x)
       : kind === 'blackman' ? 0.42 - 0.5 * Math.cos(x) + 0.08 * Math.cos(2 * x)
       : 1;

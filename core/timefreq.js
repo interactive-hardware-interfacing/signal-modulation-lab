@@ -47,7 +47,11 @@ const KINDS = { pulse: PULSES, periodic: PERIODIC };
 export const pulse = (id) => PULSES.find((p) => p[0] === id);
 export const periodic = (id) => PERIODIC.find((p) => p[0] === id);
 
-/** Numerical-transform grid: a 64 ms window, 16 384 samples (fs = 256 kHz, Δf = 15.6 Hz). */
+/**
+ * Numerical-transform grid: a 64 ms window, 16 384 samples (fs = 256 kHz, Δf = 15.6 Hz), sampled
+ * at the middle of each interval (t = −T_w/2 + (n + ½)Δt). A jump at a multiple of Δt then falls
+ * between samples, so a rectangle’s sampled energy and area are both exact (the midpoint rule).
+ */
 export const GRID = { Tw: 64, N: 16384 };
 
 /** y(t) for a pulse after the operations. */
@@ -70,12 +74,12 @@ export function pulseTransform(id, f, { width = 1, a = 1, t0 = 0, fc = 0 } = {})
 }
 
 /**
- * Numerical spectrum of a pulse after the operations: sample y(t) on the grid centred on t = 0,
- * FFT, scale by Δt and correct the phase for the window starting at −T_w/2.
+ * Numerical spectrum of a pulse after the operations: sample y(t) on the midpoint grid, FFT,
+ * scale by Δt and correct the phase for the first sample’s time.
  * Returns { t, y, f (kHz, ascending, −fs/2 … fs/2 − Δf), re, im, dt, df }.
  */
 export function pulseSpectrum(id, opts = {}) {
-  const { Tw, N } = GRID, dt = Tw / N, df = 1 / Tw, t0w = -Tw / 2;
+  const { Tw, N } = GRID, dt = Tw / N, df = 1 / Tw, t0w = -Tw / 2 + dt / 2;
   const t = new Float64Array(N), y = new Float64Array(N), re = new Float64Array(N), im = new Float64Array(N);
   for (let n = 0; n < N; n++) { t[n] = t0w + n * dt; y[n] = pulseAt(id, t[n], opts); re[n] = y[n]; }
   fft(re, im);

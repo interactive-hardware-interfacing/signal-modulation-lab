@@ -8,7 +8,7 @@ import { getNum, getStr, toCsv } from '../state.js';
 import { COLORS } from '../plot.js';
 
 const SIZES = ['16', '32', '64'];
-const EQ = [['estimated', 'Estimated from the preamble (real receiver)'], ['ideal', 'Perfect channel knowledge'], ['none', 'No equalizer']];
+const EQ = [['estimated', 'Estimated from a preamble'], ['ideal', 'Perfect channel knowledge'], ['none', 'No equalizer']];
 
 export default {
   id: 'ofdm',
@@ -37,7 +37,7 @@ export default {
     this.shell = shell;
     this.N = Number(getStr(st, 'of_n', '32', SIZES));
     this.scheme = getStr(st, 'of_s', 'QPSK', O.SCHEMES);
-    this.L = Math.round(getNum(st, 'of_cp', 8, 0, 16));
+    this.L = Math.round(getNum(st, 'of_cp', 8, 0, 32)); // the largest N allows N/2; clamp() narrows
     this.gain = getNum(st, 'of_g', 0, 0, 0.95);
     this.delay = Math.round(getNum(st, 'of_d', 3, 0, 32));
     this.eb = getNum(st, 'of_eb', 20, 0, 35);

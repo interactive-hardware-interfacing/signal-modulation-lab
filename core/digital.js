@@ -2,7 +2,7 @@
 // an AWGN channel with phase and frequency offset, nearest-point decisions, BER theory and
 // simulation, and raised-cosine baseband waveforms for the I/Q and eye plots.
 
-import { qfunc } from './special.js';
+import { qfunc, erfc } from './special.js';
 import { mulberry32, gaussian } from './rng.js';
 
 export const SCHEMES = ['BPSK', 'QPSK', '8-PSK', '16-QAM', '64-QAM', '256-QAM', 'OOK', '4-ASK', 'DBPSK', 'π/4-DQPSK', 'O-QPSK'];
@@ -136,30 +136,101 @@ export function decide(rx, cons) {
  * Theoretical bit error rate with Gray coding.
  * BPSK, QPSK exact; 8-PSK and 16-QAM the standard nearest-neighbour approximations.
  */
+/**
+ * Exact bit error rate of Gray-coded L-level PAM with levels `lev` (ascending) carrying the
+ * integer labels `lab`, midpoint thresholds, and Gaussian noise of standard deviation sigma.
+ * Sums P(decide j | sent i) · (bits that differ) over every pair: no approximation.
+ */
+export function pamBerExact(lev, lab, sigma, bitsPerLevel) {
+  const L = lev.length, th = [-Infinity];
+  for (let i = 0; i < L - 1; i++) th.push((lev[i] + lev[i + 1]) / 2);
+  th.push(Infinity);
+  const tail = (v) => (v === Infinity ? 0 : v === -Infinity ? 1 : qfunc(v)); // P(noise > v·σ)
+  let errs = 0;
+  for (let i = 0; i < L; i++) {
+    for (let j = 0; j < L; j++) {
+      if (i === j) continue;
+      const pij = tail((th[j] - lev[i]) / sigma) - tail((th[j + 1] - lev[i]) / sigma);
+      let d = lab[i] ^ lab[j], h = 0;
+      while (d) { h += d & 1; d >>= 1; }
+      errs += pij * h;
+    }
+  }
+  return errs / (L * bitsPerLevel);
+}
+
+const grayInt = (n) => n ^ (n >> 1);
+
+/**
+ * Exact symbol-to-sector probabilities for M-PSK: the received phase about the sent point has
+ * density p(θ) = e^{−γ}/2π + (√γ cos θ / 2√π) e^{−γ sin²θ} erfc(−√γ cos θ), γ = E_s/N₀;
+ * integrated (Simpson) over each decision sector.
+ */
+export function pskSectorProbs(M, esN0) {
+  const g = esN0, sg = Math.sqrt(g);
+  const pdf = (th) => { const c = Math.cos(th), sn = Math.sin(th); return Math.exp(-g) / (2 * Math.PI) + (sg * c / (2 * Math.sqrt(Math.PI))) * Math.exp(-g * sn * sn) * erfc(-sg * c); };
+  const out = new Float64Array(M), w = 2 * Math.PI / M, n = 400;
+  for (let j = 0; j < M; j++) {
+    const a = j * w - w / 2, h = w / n;
+    let s = pdf(a) + pdf(a + w);
+    for (let i = 1; i < n; i++) s += (i % 2 ? 4 : 2) * pdf(a + i * h);
+    out[j] = s * h / 3;
+  }
+  return out;
+}
+
+/**
+ * Theoretical bit error rate against E_b/N₀ (dB) on an AWGN channel, Gray coded, for the
+ * constellations this file builds. Every scheme is exact (no nearest-neighbour approximation):
+ *   BPSK, QPSK, O-QPSK   Q(√(2E_b/N₀))                    (the offset does not change the BER)
+ *   8-PSK                sector probabilities from the phase density, weighted by bit distance
+ *   square M-QAM, 4-ASK  exact Gray-PAM sums of Q functions, one axis at a time
+ *   OOK                  Q(√(E_b/N₀)), threshold half way, E_b the average energy per bit
+ *   DBPSK                ½ e^{−E_b/N₀}
+ *   π/4-DQPSK            Q₁(a, b) − ½ I₀(ab) e^{−(a²+b²)/2}
+ */
 export function berTheory(scheme, ebN0Db) {
   const x = Math.pow(10, ebN0Db / 10);
-  // coherent, Gray coded; exact for BPSK, QPSK and O-QPSK (the offset does not change the BER)
   if (scheme === 'BPSK' || scheme === 'QPSK' || scheme === 'O-QPSK') return qfunc(Math.sqrt(2 * x));
-  if (scheme === '8-PSK') return (2 / 3) * qfunc(Math.sqrt(6 * x) * Math.sin(Math.PI / 8));
-  if (scheme === '16-QAM') return 0.75 * qfunc(Math.sqrt(0.8 * x));
-  // square M-QAM, nearest-neighbour approximation: (4/k)(1 − 1/√M) Q(√(3k/(M−1) · E_b/N₀))
-  if (scheme === '64-QAM' || scheme === '256-QAM') {
-    const M = scheme === '64-QAM' ? 64 : 256, k = Math.log2(M);
-    return (4 / k) * (1 - 1 / Math.sqrt(M)) * qfunc(Math.sqrt(3 * k / (M - 1) * x));
+  if (scheme === '8-PSK') {
+    const p = pskSectorProbs(8, 3 * x);
+    let s = 0;
+    for (let j = 1; j < 8; j++) { let d = grayInt(0) ^ grayInt(j), h = 0; while (d) { h += d & 1; d >>= 1; } s += p[j] * h; }
+    return s / 3;
   }
-  // OOK with the threshold half way, E_b the average energy per bit
+  if (scheme === '16-QAM' || scheme === '64-QAM' || scheme === '256-QAM') {
+    const M = +scheme.split('-')[0], L = Math.round(Math.sqrt(M)), k = Math.log2(M);
+    const lev = Array.from({ length: L }, (_, i) => 2 * i - L + 1), lab = lev.map((_, i) => grayInt(i));
+    const es = 2 * (L * L - 1) / 3, eb = es / k, sigma = Math.sqrt(eb / (2 * x));
+    return pamBerExact(lev, lab, sigma, k / 2);
+  }
   if (scheme === 'OOK') return qfunc(Math.sqrt(x));
-  // unipolar 4-ASK (levels 0..3a), Gray: (2(M−1)/M)/k · Q(d/2σ) = 0.75 Q(√(E_b/N₀ / 3.5))
-  if (scheme === '4-ASK') return 0.75 * qfunc(Math.sqrt(x / 3.5));
-  // DBPSK with differential detection: exact
+  if (scheme === '4-ASK') {
+    const lev = [0, 1, 2, 3], lab = lev.map(grayInt), eb = 3.5 / 2, sigma = Math.sqrt(eb / (2 * x));
+    return pamBerExact(lev, lab, sigma, 2);
+  }
   if (scheme === 'DBPSK') return 0.5 * Math.exp(-x);
-  // π/4-DQPSK with differential detection and Gray coding: exact (Proakis),
-  //   P_b = Q₁(a, b) − ½ I₀(ab) e^{−(a² + b²)/2},  a = √(2x(1 − 1/√2)), b = √(2x(1 + 1/√2))
   if (scheme === 'π/4-DQPSK') {
     const a = Math.sqrt(2 * x * (1 - Math.SQRT1_2)), b = Math.sqrt(2 * x * (1 + Math.SQRT1_2));
     return Math.max(0, marcumQ1(a, b) - 0.5 * besselI0e(a * b) * Math.exp(-((b - a) ** 2) / 2));
   }
   throw new Error(`unknown scheme ${scheme}`);
+}
+
+/**
+ * The familiar nearest-neighbour approximations, kept for comparison (the About page and the
+ * bench show how far they drift at low E_b/N₀): 8-PSK (2/3)Q(√(6x) sin π/8); square M-QAM
+ * (4/k)(1 − 1/√M) Q(√(3k x/(M−1))); 4-ASK ¾ Q(√(x/3.5)). Other schemes: the exact value.
+ */
+export function berNearestNeighbour(scheme, ebN0Db) {
+  const x = Math.pow(10, ebN0Db / 10);
+  if (scheme === '8-PSK') return (2 / 3) * qfunc(Math.sqrt(6 * x) * Math.sin(Math.PI / 8));
+  if (scheme === '16-QAM' || scheme === '64-QAM' || scheme === '256-QAM') {
+    const M = +scheme.split('-')[0], k = Math.log2(M);
+    return (4 / k) * (1 - 1 / Math.sqrt(M)) * qfunc(Math.sqrt(3 * k / (M - 1) * x));
+  }
+  if (scheme === '4-ASK') return 0.75 * qfunc(Math.sqrt(x / 3.5));
+  return berTheory(scheme, ebN0Db);
 }
 
 /** Exponentially scaled modified Bessel function I₀(z)·e^{−z}, z ≥ 0. */

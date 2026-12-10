@@ -12,18 +12,25 @@ body:
     id: tab
     attributes:
       label: Tab
+      description: As named in the lab's top bar.
       options:
-        - Analog modulation
-        - Demodulation
-        - Digital modulation
-        - Sampling and aliasing
+        - Overview
+        - Analog
+        - Demod
+        - Digital
+        - GFSK
+        - OFDM
+        - Spread
+        - Sampling
+        - Time↔Freq
+        - FFT
     validations:
       required: true
   - type: input
     id: share_link
     attributes:
       label: Share link
-      description: Press "Share link" in the lab and paste it here. It carries every setting and the noise seed.
+      description: Press "Share" in the lab and paste it here. It carries every setting and the noise seed.
     validations:
       required: true
   - type: input

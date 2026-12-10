@@ -19,7 +19,7 @@ body:
     id: share_link
     attributes:
       label: Share link (if it's in the lab)
-      description: Press "Share link" and paste it here.
+      description: Press "Share" in the lab and paste it here.
   - type: textarea
     id: current
     attributes:

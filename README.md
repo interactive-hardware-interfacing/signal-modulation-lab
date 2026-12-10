@@ -28,7 +28,7 @@ every deploy).
 | FFT | How samples become a spectrum: pick a bin k, multiply the samples by its cosine and sine, add up; the same sum drawn as phasors tip to tail ending at X[k]; the spectrum with that bin highlighted; and back again, the signal rebuilt from its M strongest bins. Signals: tone, tone + harmonic, square, pulse, AM, chirp, tone in noise; N from 8 to 128; windows; leakage and aliasing. | DFT term by term (checked against the FFT), inverse DFT between the samples |
 | About | What each tab shows, how its numbers are computed, every equation (typeset with vendored KaTeX), and what to look for. | |
 
-Every view is reproducible from its URL (Share link), noise included: noise is seeded and the
+Every view is reproducible from its URL (the **Share** button), noise included: noise is seeded and the
 seed is in the link ("New noise" draws another).
 
 **Assignment links.** Set the controls, open "Assignment link (instructors)" at the bottom of
@@ -39,7 +39,7 @@ Everything in a link is treated as untrusted (`app/sanitize.js`): only known key
 values are length-capped and clamped to the controls' ranges, and the note is plain text with
 control, bidi-override and zero-width characters removed, shown with `textContent` only.
 
-**Dark mode.** The top-bar button switches themes; the choice is remembered in the browser and
+**Dark mode.** The **Dark** / **Light** button in the top bar switches themes; the choice is remembered in the browser and
 otherwise follows the system setting. It is not part of share or assignment links.
 
 ## Running it
@@ -48,8 +48,9 @@ Open `index.html` through any static server (ES modules do not load from `file:/
 
 ```
 npm run serve          # python3 -m http.server 8000, then open http://localhost:8000
-npm test               # node bench/run.js: 522 checks, about 4 s
+npm test               # node bench/run.js: 766 checks, about 7 s
 npm run smoke          # headless Chromium through every tab and control (needs playwright)
+npm run verify         # independent re-derivation in NumPy/SciPy (needs both) + browser audit
 ```
 
 ## Tests
@@ -61,16 +62,31 @@ npm run smoke          # headless Chromium through every tab and control (needs 
 | `special.js` | erfc, Q, Bessel Jₙ against reference values; Σ Jₙ² = 1; FFT (Parseval, inverse); seeded noise statistics |
 | `modulation.js` | AM, DSB-SC, SSB, FM, PM spectra against closed forms (FM lines = \|Jₙ(β)\|), envelopes, instantaneous frequency, bandwidth rules, power bookkeeping, every scheme × message |
 | `demod.js` | exact filters, noise level before and after the front end, receiver gain cos φ, output SNR against 2μ²P_m/(1+μ²P_m)·SNR, receiver bandwidth and the 2B/2W SNR reference, threshold effect, overmodulation, determinism |
-| `digital.js` | unit energy, Gray coding, text → symbols → text for every scheme, channel offsets, BER simulation against theory, raised-cosine ISI, root-raised-cosine matched filter (zero ISI, noise back to σ²); for the added schemes: waveform BER of all eleven against theory, Marcum Q and I₀, differential decoding under a 70° rotation, envelope minima of QPSK vs O-QPSK and π/4-DQPSK, the O-QPSK half-symbol offset |
+| `digital.js` | unit energy, Gray coding, text → symbols → text for every scheme, channel offsets, BER simulation against theory, exact theory against an independent NumPy/SciPy reference (and how far the nearest-neighbour approximation drifts), raised-cosine ISI, root-raised-cosine matched filter (zero ISI, noise back to σ²); for the added schemes: waveform BER of all eleven against theory, Marcum Q and I₀, differential decoding under a 70° rotation, envelope minima of QPSK vs O-QPSK and π/4-DQPSK, the O-QPSK half-symbol offset |
 | `ofdm.js` | IFFT/FFT round trip and power, subcarrier orthogonality, the echo's \|H[k]\|, exact preamble estimate without noise, errors without an equalizer and with an echo longer than the prefix, BER with ideal equalization against theory, cost of estimating the channel |
 | `timefreq.js` | FFT of every pulse against its closed-form pair (also after stretch, delay and carrier), Parseval, Y(0) = area, the scaling, delay (magnitude unchanged, phase slope) and modulation theorems, duration × bandwidth invariant under stretching; square, pulse-train, triangle, AM and FM lines against closed forms; the lines rebuild y(t) after all three operations |
 | `spread.js` | Barker and m-sequence autocorrelation, DSSS despreading, ≥ 10× fewer errors with spreading against a jammer, no gain against white noise, BER near the jammer-as-noise approximation, LoRa chirp envelope and exact dechirping, bits ↔ chirps, sensitivity by SF, the precomputed SER table against a live run |
-| `sampling.js` | alias frequency (range, periodicity, mirror), zones, sinc reconstruction, window leakage, chirp spectrogram tracking |
+| `sampling.js` | alias frequency (range, periodicity, mirror), zones, sinc reconstruction, window leakage, periodic windows (a tone on a bin fills exactly three Hann bins), chirp spectrogram tracking |
 | `dft.js` | slow DFT equals the FFT, terms add up to X[k], conjugate symmetry, Parseval, amplitudes (square-wave harmonics, windows), leakage, aliasing, exact rebuild from every bin |
 | `gfsk.js` | Gaussian filter −3 dB at BT/T_b, phase continuity, noiseless round trips for BT 0.3 → ∞, discriminator levels, centre vs edge sampling, spectrum narrowing with BT, determinism |
 | `audio.js` | clip lengths and levels, AM loudness swing (1−μ)/(1+μ), FM constant loudness, receiver clip silent at φ = 90° |
-| `app.js` | link sanitizing (hostile notes, unknown keys, prototype pollution, long values), URL-state helpers, CSV and export names, plot ticks, theme palettes and contrast, KaTeX rendering of every equation, the report link against the issue forms, the tab registry, the page skeleton |
+| `app.js` | link sanitizing (hostile notes, unknown keys, prototype pollution, long values), URL-state helpers, CSV and export names, plot ticks, theme palettes and contrast, KaTeX rendering of every equation, the report link against the issue forms, every tab listed in both bug forms, on/off settings written to the URL as 1/0, the tab registry, the page skeleton |
 | `golden.js` | 90 numbers the tabs show at their defaults, frozen in `bench/golden.json` |
+
+### Audit (before each semester)
+
+`npm run verify` runs two things that the everyday tests do not:
+
+- `bench/audit/dump.mjs` + `bench/audit/ref.py`: the lab's numbers for 233 cases (analog line
+  spectra and bandwidths, demodulated SNR, every BER curve, the GFSK filter, aliasing, windows,
+  the DFT, OFDM with ideal and estimated channels, LoRa symbol errors, DSSS, Fourier pairs)
+  recomputed from textbook definitions in NumPy/SciPy, sharing no code with the lab.
+- `bench/audit/browser.mjs`: on every tab, 20 random settings each reloaded from their own share
+  link (every control and readout must come back identical), readouts scanned for NaN, Infinity
+  and negative zeros, the time each slider takes to redraw, console errors, the phone layout,
+  and hostile assignment links. `SHOTS=folder` also saves light, dark and phone screenshots.
+
+The December 2026 audit and what it changed are in `docs/audit-2026-12.md`.
 
 Options: `--only demod` runs matching sections, `--quiet` prints failures only. If you change a
 number on purpose, re-freeze with `npm run freeze` and say why in the commit.
@@ -124,6 +140,7 @@ bench/
   tests/                one file per part (see Tests)
   golden.json           frozen default-view numbers (`npm run freeze`)
   smoke.mjs             headless-Chromium pass over every tab and control (`npm run smoke`)
+  audit/                independent NumPy/SciPy reference and browser audit (`npm run verify`)
 .github/ISSUE_TEMPLATE/  issue forms: bug, wrong result, idea, text fix
 vendor/katex/           KaTeX 0.16.11 (MIT), as in intro-emf-lab
 docs/
@@ -158,7 +175,7 @@ warm-ups before the I/Q plane, and microphone input for the spectrogram.
 
 ## Reporting problems
 
-Use **Report a problem** in the lab: it opens the bug form with the current share link and build
+Use **Report** in the lab: it opens the bug form with the current share link and build
 tag already filled in. The issue forms in `.github/ISSUE_TEMPLATE/` are:
 
 | Form | For | Label |

@@ -32,7 +32,8 @@ export function timefreqChecks(check, mark) {
   {
     const S = TF.pulseSpectrum('rect', { width: 2 });
     check('rect: Y(0) = area = τ', S.re[S.f.length / 2], 2, 1e-3);
-    check('rect, τ = 1: energy 1 (to within the half-height samples at the jumps)', TF.energyTime(TF.pulseSpectrum('rect', { width: 1 }).y, S.dt), 1, 3e-3);
+    check('rect, τ = 1: energy exactly 1 (midpoint grid: the jumps fall between samples)', TF.energyTime(TF.pulseSpectrum('rect', { width: 1 }).y, S.dt), 1, 1e-12);
+    check('rect, τ = 1: area exactly 1', TF.pulseSpectrum('rect', { width: 1 }).y.reduce((a, b) => a + b, 0) * S.dt, 1, 1e-12);
     const g = TF.pulseTransform('gauss', 0, { width: 1, a: 2 });
     check('stretch a = 2: the spectrum is half as tall at f = 0', g[0], 0.5, 1e-12);
     check('stretch a = 2: …and twice as wide (value at 2f equals the original at f)', TF.pulseTransform('gauss', 0.6, { width: 1, a: 2 })[0] * 2, TF.pulseTransform('gauss', 0.3, { width: 1 })[0], 1e-12);
