@@ -8,10 +8,10 @@ import { readState, writeState, buildUrl, copyToClipboard, download } from './st
 import { cleanState, parseAssignment, assignmentParams, sanitizeNote, NOTE_MAX } from './sanitize.js';
 import { stop as stopAudio, play } from './audio.js';
 import { renderAbout } from './about.js';
-import { SEMESTER } from './version.js';
+import { SEMESTER, REPO } from './version.js';
 import { initTheme } from './theme.js';
 
-export const REPO = 'https://github.com/interactive-hardware-interfacing/signal-modulation-lab';
+export { REPO };
 
 /** New-issue URL for the bug form with the share link and build prefilled (GitHub issue-form query params). */
 export function reportUrl(shareLink, template = 'bug_report.yml') {

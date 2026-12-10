@@ -10,7 +10,8 @@ import { slider, checkbox, button, textInput, select, selectGrouped, el } from '
 import { getNum, getStr, getBool, toCsv } from '../state.js';
 import { COLORS } from '../plot.js';
 
-const CLOUD_BITS = 1200, SPS = 16, ALPHA = 0.35, BER_BITS = 12000; // BER through the waveform receiver: ~20 ms
+export const CLOUD_BITS = 1200, ALPHA = 0.35, BER_BITS = 12000, SWEEP_BITS = 20000, SWEEP_TOP = { '256-QAM': 30, '64-QAM': 24, '4-ASK': 22 }, SWEEP_DEFAULT_TOP = 16; // the About page quotes these
+const SPS = 16; // BER through the waveform receiver: ~20 ms
 const FAMILY = Object.fromEntries(D.FAMILIES.flatMap(([f, ss]) => ss.map((s) => [s, f])));
 const COLOR_OF = { 'Phase (PSK)': 'blue', 'Amplitude and phase (QAM)': 'teal', 'Amplitude only (ASK)': 'orange', 'Differential (no carrier phase needed)': 'purple', 'Offset (envelope never through zero)': 'green' };
 /** Theory curves drawn for comparison with each family. */
@@ -132,8 +133,8 @@ export default {
   },
 
   runSweep() {
-    const pts = [], top = { '256-QAM': 30, '64-QAM': 24, '4-ASK': 22 }[this.s] ?? 16;
-    for (let eb = 0; eb <= top; eb += 2) pts.push({ eb, ...D.simulateBerModem(this.s, eb, { nBits: 20000, timing: this.tm, phaseDeg: this.ph, freqOffset: this.fo / 100, seed: this.seed + eb }) });
+    const pts = [], top = SWEEP_TOP[this.s] ?? SWEEP_DEFAULT_TOP;
+    for (let eb = 0; eb <= top; eb += 2) pts.push({ eb, ...D.simulateBerModem(this.s, eb, { nBits: SWEEP_BITS, timing: this.tm, phaseDeg: this.ph, freqOffset: this.fo / 100, seed: this.seed + eb }) });
     this.sweep = { scheme: this.s, pts };
   },
 

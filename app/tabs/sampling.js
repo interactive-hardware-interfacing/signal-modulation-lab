@@ -8,7 +8,7 @@ import { getNum, getStr, getBool, toCsv } from '../state.js';
 import { COLORS } from '../plot.js';
 
 const SOURCES = [['tone', 'Single tone f₀'], ['two', 'Two tones: f₀ and 1.6 f₀']];
-const NFFT = 1024, FMAX = 20; // kHz: the folding diagram and the chirp go to 20 kHz
+export const NFFT = 1024, FMAX = 20; // kHz: the folding diagram and the chirp go to 20 kHz (the About page quotes these)
 
 export default {
   id: 'sampling',

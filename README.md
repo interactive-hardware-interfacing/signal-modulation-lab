@@ -50,7 +50,7 @@ Open `index.html` through any static server (ES modules do not load from `file:/
 
 ```
 npm run serve          # python3 -m http.server 8000, then open http://localhost:8000
-npm test               # node bench/run.js: 820 checks, about 11 s
+npm test               # node bench/run.js: 989 checks, about 10 s
 npm run smoke          # headless Chromium through every tab and control (needs playwright)
 npm run verify         # independent re-derivation in NumPy/SciPy (needs both) + browser audit
 ```
@@ -74,6 +74,7 @@ npm run verify         # independent re-derivation in NumPy/SciPy (needs both) +
 | `gfsk.js` | Gaussian filter −3 dB at BT/T_b, phase continuity, noiseless round trips for BT 0.3 → ∞, discriminator levels, centre vs edge sampling, spectrum narrowing with BT, determinism |
 | `audio.js` | clip lengths and levels, AM loudness swing (1−μ)/(1+μ), FM constant loudness, receiver clip silent at φ = 90° |
 | `app.js` | link sanitizing (hostile notes, unknown keys, prototype pollution, long values), URL-state helpers, CSV and export names, plot ticks, theme palettes and contrast, KaTeX rendering of every equation, the report link against the issue forms, every tab listed in both bug forms, on/off settings written to the URL as 1/0, the tab registry, the page skeleton |
+| `about.js` | every About equation parses in KaTeX strict mode (the vendored bundle, run under Node), every tab has a complete entry and none is orphaned, the numbers the text quotes are imported from the tabs and cores it describes, nothing it promises is already built |
 | `golden.js` | 96 numbers the tabs show at their defaults, frozen in `bench/golden.json` |
 
 ### Audit (before each semester)

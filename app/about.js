@@ -1,12 +1,24 @@
 // The About page: what each tab shows, how its numbers are computed, and the equations.
+// Numbers that the tabs own (sample counts, rates, defaults) are imported from them, so the text
+// cannot drift from the code; the bench checks every equation parses and every tab has an entry.
 
 import { el } from './ui.js';
-import { SEMESTER } from './version.js';
+import { SEMESTER, REPO } from './version.js';
+import { T as OV_T, N as OV_N } from './tabs/overview.js';
+import { FM as DM_FM, FC as DM_FC, LONG_PERIODS } from './tabs/demod.js';
+import { CLOUD_BITS, ALPHA, BER_BITS, SWEEP_BITS, SWEEP_TOP, SWEEP_DEFAULT_TOP } from './tabs/digital.js';
+import { RB as GF_RB, FC as GF_FC, SPB as GF_SPB } from './tabs/gfsk.js';
+import { NFFT as SP_NFFT, FMAX as SP_FMAX } from './tabs/sampling.js';
+import { GRID as TF_GRID } from '../core/timefreq.js';
+import { GRID as SH_GRID, DF as SH_DF, BAND as SH_BAND, MU as SH_MU } from '../core/superhet.js';
+
+const k = (v) => `${v / 1000}`;
+const thousands = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '\u202f'); // 131 072
 
 export const INFO = {
   overview: {
-    what: 'AM, FM and PSK side by side on one carrier and one time axis, from the EGRE 201 MATLAB demo modulation_comparison.m: the message, the carrier, and the modulated signal for each. Slowed down so every carrier cycle is visible (a 40 Hz carrier, a 4 Hz message).',
-    how: 'Closed form at 3000 points over 0.5 s. AM is the envelope times the carrier, FM puts β sin(2π f_m t) into the carrier’s phase, and PSK multiplies the carrier by ±1 for each bit.',
+    what: 'AM, FM and PSK side by side on one carrier and one time axis, from the EGRE 201 MATLAB demo modulation_comparison.m: the message, the carrier, and the modulated signal for each. Slowed down so every carrier cycle is visible (a 40 Hz carrier, a 4 Hz message by default).',
+    how: `Closed form at ${OV_N} points over ${OV_T} s. AM is the envelope times the carrier, FM puts β sin(2π f_m t) into the carrier’s phase, and PSK multiplies the carrier by ±1 for each bit.`,
     eqs: [
       ['AM, FM and PSK on the same carrier', String.raw`s_{\text{AM}} = \big[1 + \mu\cos(2\pi f_m t)\big]\cos(2\pi f_c t) \qquad s_{\text{FM}} = \cos\!\big(2\pi f_c t + \beta\sin(2\pi f_m t)\big) \qquad s_{\text{PSK}} = \pm\cos(2\pi f_c t)`],
     ],
@@ -14,7 +26,7 @@ export const INFO = {
   },
   timefreq: {
     what: 'One signal in both domains at once. Pick a single pulse (an energy signal: rectangular, triangular, Gaussian, decaying exponential or sinc, width τ) or a periodic signal (a power signal: sine, two tones, square wave, pulse train, triangle, sawtooth, AM or FM tone, fundamental f₀). Then stretch it, delay it, or multiply it by a carrier, and see what each operation does to the waveform, to |Y(f)| and to the phase, with the original drawn faintly behind.',
-    how: 'Time in ms, frequency in kHz. A pulse’s spectrum is computed numerically: y(t) is sampled at 256 kHz over a 64 ms window (16 384 points, at the middle of each interval so a jump falls between samples and a rectangle’s energy and area come out exact), FFT’d, scaled by Δt and phase-corrected for the window’s start, giving X(f) every 15.6 Hz; the closed-form pair, with the same operations applied by the theorems, is drawn dashed on top (the bench checks they agree). A periodic signal’s lines are its Fourier-series coefficients c_n (n = −200 … 200), from an FFT over exactly one period, with the jumps of the square wave and pulse train set to their midpoint; the operations then move and rotate the lines exactly. The time traces are evaluated directly, dense enough for the fastest thing on screen. Energy and power are computed in both domains; widths are the shortest spans holding 99% of the energy (or power). Spectra are two-sided: a real signal’s magnitude is symmetric about f = 0.',
+    how: `Time in ms, frequency in kHz. A pulse’s spectrum is computed numerically: y(t) is sampled at ${TF_GRID.N / TF_GRID.Tw} kHz over a ${TF_GRID.Tw} ms window (${thousands(TF_GRID.N)} points, at the middle of each interval so a jump falls between samples and a rectangle’s energy and area come out exact), FFT’d, scaled by Δt and phase-corrected for the window’s start, giving X(f) every ${(1000 / TF_GRID.Tw).toFixed(1)} Hz; the closed-form pair, with the same operations applied by the theorems, is drawn dashed on top (the bench checks they agree). A periodic signal’s lines are its Fourier-series coefficients c_n (n = −200 … 200), from an FFT over exactly one period, with the jumps of the square wave and pulse train set to their midpoint; the operations then move and rotate the lines exactly. The time traces are evaluated directly, dense enough for the fastest thing on screen. Energy and power are computed in both domains; widths are the shortest spans holding 99% of the energy (or power). Spectra are two-sided: a real signal’s magnitude is symmetric about f = 0.`,
     eqs: [
       ['Fourier transform pair (energy signals)', String.raw`X(f) = \int_{-\infty}^{\infty} x(t)\, e^{-j2\pi f t}\, dt, \qquad x(t) = \int_{-\infty}^{\infty} X(f)\, e^{\,j2\pi f t}\, df`],
       ['Fourier series (period T₀ = 1/f₀)', String.raw`x(t) = \sum_{n} c_n\, e^{\,j2\pi n f_0 t}, \qquad c_n = \frac{1}{T_0}\int_{0}^{T_0} x(t)\, e^{-j2\pi n f_0 t}\, dt`],
@@ -40,7 +52,7 @@ export const INFO = {
   },
   analog: {
     what: 'A message m(t) (a sine, two tones, or a square wave to its 7th harmonic) modulates a carrier by AM, DSB-SC, SSB (upper sideband), FM or PM.',
-    how: 'Every scheme is written as a complex envelope g(t); the plots, the envelope |g|, the instantaneous frequency and the spectrum all come from it. The spectrum is an FFT of g over exactly one message period, so every line falls on a bin and the amplitudes are exact (FM lines match |Jₙ(β)| to 10⁻⁹ in the bench).',
+    how: 'Every scheme is written as a complex envelope g(t); the plots, the envelope |g|, the instantaneous frequency and the spectrum all come from it. The spectrum is an FFT of g over exactly one message period, so every line falls on a bin and the amplitudes are exact (FM lines match |Jₙ(β)| to 10⁻⁹ in the bench). When a wide FM or PM signal on a low carrier reaches below 0 Hz, those components fold back onto positive frequencies, as they do for any real signal; the tab warns when more than 0.1% of the power folds.',
     eqs: [
       ['Every scheme from its complex envelope g(t)', String.raw`s(t) = \operatorname{Re}\{ g(t)\, e^{j 2\pi f_c t} \} = g_r(t)\cos(2\pi f_c t) - g_i(t)\sin(2\pi f_c t)`],
       ['AM, DSB-SC, SSB', String.raw`g_{\text{AM}} = 1 + \mu\, m(t) \qquad g_{\text{DSB}} = m(t) \qquad g_{\text{SSB}} = m(t) + j\,\hat m(t)`],
@@ -54,7 +66,7 @@ export const INFO = {
   },
   demod: {
     what: 'AM, DSB-SC or SSB (upper sideband) with additive white Gaussian noise passes a front-end band-pass filter (f_c ± B, or f_c to f_c + B for SSB) and then an envelope detector (rectifier and low-pass filter) or a coherent detector (mixer with a local oscillator, then low-pass filter). The spectrum card shows the transmitted lines and the noisy received spectrum in dB, from the EGRE 201 demodulation demo.',
-    how: 'The window holds a whole number of message periods and carrier cycles, so the receiver’s filters are exact FFT brick walls (band-pass f_c ± B, low-pass B, with B = 8 f_m), with no delay. The readouts come from a longer run (128 message periods) of the same link so the output SNR is steady; the bench checks it against the coherent-receiver formula to within 0.1 dB.',
+    how: `The window holds a whole number of message periods and carrier cycles, so the receiver’s filters are exact FFT brick walls (band-pass f_c ± B, low-pass B), with no delay. Shown scaled: f_m = ${k(DM_FM)} kHz on a ${k(DM_FC)} kHz carrier; B is adjustable, 8 kHz (8 f_m) by default. The readouts come from a longer run (${LONG_PERIODS} message periods) of the same link so the output SNR is steady; the bench checks it against the coherent-receiver formula to within 0.06 dB. The noise is seeded, so a shared link reproduces the same noise.`,
     eqs: [
       ['Received signal', String.raw`r(t) = \big[1 + \mu\, m(t)\big]\cos(2\pi f_c t) + n(t)`],
       ['Channel SNR, quoted in the receiver band 2B (default) or the message band 2W', String.raw`\text{SNR}_{2B} = \frac{P_s}{N_0 \cdot 2B}, \qquad \text{SNR}_{2W} = \text{SNR}_{2B} + 10\log_{10}\frac{B}{W}\ \text{dB}, \qquad P_s = \frac{1 + \mu^2\langle m^2\rangle}{2}`],
@@ -66,8 +78,8 @@ export const INFO = {
     look: ['A phase error φ scales the coherent output by cos φ: it vanishes at 90°.', 'The envelope detector matches the coherent one at high SNR and falls apart below a threshold.', 'The signal at the antenna looks hopeless at 10 dB because it carries noise from the whole simulated band; the front-end filter keeps only 2B of it.'],
   },
   superhet: {
-    what: 'A single-conversion superheterodyne AM receiver at real broadcast-band frequencies. Stations from 530 to 1700 kHz reach the antenna; a preselector (a tuned circuit that follows the dial) passes the wanted one loosely; the mixer multiplies everything by a local oscillator (LO) so the wanted station lands on a fixed intermediate frequency (IF, 455 kHz by default); a sharp IF filter keeps one channel; an envelope detector and AGC give the audio. The layouts put a strong station on the image, crowd the neighbours together, or leave the band quiet.',
-    how: 'Sampled at 16.384 MHz over 8 ms (131 072 samples, 125 Hz bins). Every carrier, tone, LO and IF is a multiple of 125 Hz, so every signal is periodic in the window and every filter is exact bin by bin. The antenna spectrum is built bin by bin; the preselector is a second-order resonator, H(f) = 1/(1 + jQ(f/f₀ − f₀/f)), with its phase; the mixer is the exact spectral shift that a multiplication by cos(2πf_LO t) produces (the bench compares it with the time-domain product); the IF filter is an ideal brick wall or a fourth-order Butterworth-like skirt (zero-phase); the detector takes the magnitude of the analytic IF signal (an ideal envelope detector), low-passes it at B/2, removes the DC and divides by the tuned carrier’s IF level (AGC). Every station is AM with μ = 0.8. The per-station bars and the IF readouts come from the filter responses alone. Listening synthesizes seconds of the IF signal’s complex envelope from the same gains, with the slow keying and warble applied, and the bench checks it against the full chain; the plots show the 8 ms snapshot with every key down.',
+    what: `A single-conversion superheterodyne AM receiver at real broadcast-band frequencies. Stations from ${k(SH_BAND.lo)} to ${k(SH_BAND.hi)} kHz reach the antenna; a preselector (a tuned circuit that follows the dial) passes the wanted one loosely; the mixer multiplies everything by a local oscillator (LO) so the wanted station lands on a fixed intermediate frequency (IF, 455 kHz by default); a sharp IF filter keeps one channel; an envelope detector and AGC give the audio. The layouts put a strong station on the image, crowd the neighbours together, or leave the band quiet.`,
+    how: `Sampled at ${SH_GRID.fs / 1e6} MHz over ${(1000 * SH_GRID.N / SH_GRID.fs).toFixed(0)} ms (${thousands(SH_GRID.N)} samples, ${SH_DF} Hz bins). Every carrier, tone, LO and IF is a multiple of ${SH_DF} Hz, so every signal is periodic in the window and every filter is exact bin by bin. The antenna spectrum is built bin by bin; the preselector is a second-order resonator, H(f) = 1/(1 + jQ(f/f₀ − f₀/f)), with its phase; the mixer is the exact spectral shift that a multiplication by cos(2πf_LO t) produces (the bench compares it with the time-domain product); the IF filter is an ideal brick wall or a fourth-order Butterworth-like skirt (zero-phase); the detector takes the magnitude of the analytic IF signal (an ideal envelope detector), low-passes it at B/2, removes the DC and divides by the tuned carrier’s IF level (AGC). Every station is AM with μ = ${SH_MU}. The per-station bars and the IF readouts come from the filter responses alone. Listening synthesizes seconds of the IF signal’s complex envelope from the same gains, with the slow keying and warble applied, and the bench checks it against the full chain; the plots show the ${(1000 * SH_GRID.N / SH_GRID.fs).toFixed(0)} ms snapshot with every key down.`,
     eqs: [
       ['Mixing: a product of cosines is a difference and a sum', String.raw`\cos(2\pi f t)\,\cos(2\pi f_{LO} t) = \tfrac{1}{2}\cos\big(2\pi (f - f_{LO}) t\big) + \tfrac{1}{2}\cos\big(2\pi (f + f_{LO}) t\big)`],
       ['Local oscillator, above (high-side) or below (low-side) the station', String.raw`f_{LO} = f_{RF} \pm f_{IF}`],
@@ -80,7 +92,7 @@ export const INFO = {
   },
   digital: {
     what: 'Bits are grouped into symbols and mapped to Gray-coded points (unit average energy) of one of eleven schemes in four families: phase (BPSK, QPSK, 8-PSK), amplitude and phase (16-, 64- and 256-QAM), amplitude only (OOK and 4-ASK, the simplest radios and remote keyfobs), and constant-envelope or differential (DBPSK and π/4-DQPSK, which need no carrier phase; O-QPSK, the Zigbee modulation, which delays Q by half a symbol so the envelope never passes through zero). The channel rotates each symbol by a phase and frequency offset and adds complex Gaussian noise; the receiver picks the nearest point (for the differential schemes: the nearest phase change).',
-    how: 'Every decision (the cloud, the message, the BER) goes through the waveform: root-raised-cosine pulses, the channel, white noise on every sample, and the matched filter, sampled at the chosen instant (0 = the centre of the eye); away from 0 the neighbouring symbols leak in. The passband plot multiplies I and Q by the carrier, with rectangular pulses as in the EGRE 201 PSK demo or raised-cosine pulses. The cloud shows 400 random symbols. The BER point is a Monte Carlo run of 12 000 bits through the same waveform receiver with a 95% error bar (with zero errors, the bar is the rule-of-three upper bound 3/N). “Measure the whole BER curve” runs 60 000 bits at every dB from 0 to 16. The I/Q plot shows raised-cosine pulses (roll-off 0.35). The eye diagram sends root-raised-cosine pulses through the channel with white noise on every sample; with the matched filter on, the receiver applies the same root-raised-cosine, so the pair is a raised cosine (no inter-symbol interference at the sampling instants) and the noise at each instant is exactly the σ the constellation uses. With it off you see the raw waveform: a little ISI and the noise of the whole sampled band.',
+    how: `Every decision (the cloud, the message, the BER) goes through the waveform: root-raised-cosine pulses, the channel, white noise on every sample, and the matched filter, sampled at the chosen instant (0 = the centre of the eye); away from 0 the neighbouring symbols leak in. The passband plot multiplies I and Q by the carrier, with rectangular pulses as in the EGRE 201 PSK demo or raised-cosine pulses. The cloud shows ${thousands(CLOUD_BITS)} random bits (${thousands(CLOUD_BITS)}/k symbols). The BER point is a Monte Carlo run of ${thousands(BER_BITS)} bits through the same waveform receiver with a 95% error bar (with zero errors, the bar is the rule-of-three upper bound 3/N). “Measure the whole BER curve” runs ${thousands(SWEEP_BITS)} bits every 2 dB from 0 to ${SWEEP_DEFAULT_TOP} dB (${Object.entries(SWEEP_TOP).map(([sch, t]) => `${t} dB for ${sch}`).join(', ')}). The I/Q plot shows raised-cosine pulses (roll-off ${ALPHA}). The eye diagram sends root-raised-cosine pulses through the channel with white noise on every sample; with the matched filter on, the receiver applies the same root-raised-cosine, so the pair is a raised cosine (no inter-symbol interference at the sampling instants) and the noise at each instant is exactly the σ the constellation uses. With it off you see the raw waveform: a little ISI and the noise of the whole sampled band.`,
     eqs: [
       ['Energy and noise', String.raw`E_s = 1, \quad E_b = \frac{E_s}{k}, \quad N_0 = \frac{1}{k\,(E_b/N_0)}, \quad \sigma = \sqrt{N_0/2}\ \text{per dimension}`],
       ['BPSK and QPSK (exact)', String.raw`P_b = Q\!\left(\sqrt{2E_b/N_0}\right)`],
@@ -98,7 +110,7 @@ export const INFO = {
   },
   gfsk: {
     what: 'A typed message goes out as GFSK (the modulation of the nRF24L01 and Bluetooth), ported from the EGRE 201 MATLAB demos: each character becomes 8 ASCII bits, the ±1 bit stream is smoothed by a Gaussian filter, and the smoothed stream sets the carrier frequency, f_c ± Δf. White noise is added; the receiver recovers the instantaneous frequency and samples each bit at a point the student chooses, deciding 1 above f_c and 0 below.',
-    how: 'The Gaussian filter has σ = √(ln 2)/(2π BT) bit periods, so its response is −3 dB at B = BT/T_b (the bench checks this; note the MATLAB demos used √(ln 2 / 2), a √2 narrower filter). The phase is the running sum of the instantaneous frequency, so the carrier never jumps. The receiver mixes down with cos and −sin at f_c, low-passes (Blackman windowed sinc, cutoff Δf + R_b), takes the phase step between samples, and low-passes the frequency at R_b. Shown scaled: 1 kbit/s on a 5 kHz carrier, 64 samples per bit. The spectrum is a Welch average over 512 random bits.',
+    how: `The Gaussian filter has σ = √(ln 2)/(2π BT) bit periods, so its response is −3 dB at B = BT/T_b (the bench checks this; note the MATLAB demos used √(ln 2 / 2), a √2 narrower filter). The phase is the running sum of the instantaneous frequency, so the carrier never jumps. The receiver mixes down with cos and −sin at f_c, low-passes (Blackman windowed sinc, cutoff Δf + R_b), takes the phase step between samples, and low-passes the frequency at R_b. Shown scaled: ${k(GF_RB)} kbit/s on a ${k(GF_FC)} kHz carrier, ${GF_SPB} samples per bit. The spectrum is a Welch average over 512 random bits.`,
     eqs: [
       ['Bit stream and Gaussian filter', String.raw`m(t) = \sum_k a_k\, \Pi\!\left(\frac{t - kT_b}{T_b}\right),\ a_k = \pm 1, \qquad h(t) = \frac{1}{\sqrt{2\pi}\,\sigma T_b}\, e^{-t^2 / (2\sigma^2 T_b^2)},\ \ \sigma = \frac{\sqrt{\ln 2}}{2\pi\, BT}`],
       ['Instantaneous frequency and the transmitted signal', String.raw`f_i(t) = f_c + \Delta f\,(m * h)(t), \qquad s(t) = \cos\!\left(2\pi \int_0^t f_i(\tau)\, d\tau\right)`],
@@ -135,7 +147,7 @@ export const INFO = {
   },
   sampling: {
     what: 'A tone (or two) is sampled at f_s. The page shows the samples, the band-limited signal they describe, the spectrum an ADC would report, where any input frequency lands, and a chirp’s spectrogram.',
-    how: 'The reconstruction is Whittaker–Shannon (sinc) interpolation of the samples. The spectrum is a 1024-point FFT with the chosen window (in its periodic form, as for any FFT analysis), scaled so a full-scale sine reads 0 dB. The spectrogram is a 128-point Hann short-time FFT of a linear chirp from 0 to 20 kHz over 1 s.',
+    how: `The reconstruction is Whittaker–Shannon (sinc) interpolation of the samples. The spectrum is a ${SP_NFFT}-point FFT with the chosen window (in its periodic form, as for any FFT analysis), scaled so a full-scale sine reads 0 dB. The spectrogram is a 128-point Hann short-time FFT of a linear chirp from 0 to ${SP_FMAX} kHz over 1 s.`,
     eqs: [
       ['Measured (alias) frequency, always in [0, f_s/2]', String.raw`f_a = \left| f_0 - f_s \cdot \operatorname{round}\!\left(\frac{f_0}{f_s}\right) \right|`],
       ['Nyquist zone', String.raw`z = \left\lfloor \frac{f_0}{f_s/2} \right\rfloor + 1`],
@@ -157,18 +169,59 @@ function equation(title, tex) {
   return el('div', { class: 'eq' }, el('div', { class: 'eq-title', text: title }), body);
 }
 
+/** Sections after the tabs: conventions, checks, simplifications, source. */
+const GENERAL = [
+  {
+    id: 'conventions', title: 'Conventions used throughout',
+    items: [
+      'Frequencies in Hz, kHz or MHz as the tab says; times in s or ms. Angles in degrees on the controls, radians in the equations.',
+      'Every SNR says what it is measured in. The Demodulation tab quotes the channel SNR in the receiver band 2B (or, as a textbook does, the message band 2W). The digital tabs use E_b/N₀, energy per bit over noise density. The Spread spectrum tab quotes LoRa’s SNR in the whole band, as data sheets do.',
+      'Spectra are drawn one-sided, as a spectrum analyser shows them, except on the Time ↔ Freq tab, which is two-sided on purpose. Spectral lines are cosine amplitudes; dB plots say what 0 dB means.',
+      'Theory curves are exact unless the equation’s title says “approximation”. Every simulated point comes from the same waveform path the plots show, not from a shortcut.',
+      'Noise is seeded. A shared link reproduces exactly the view it was copied from, noise included; the Reset button and a new seed give a fresh draw.',
+      'Where a tab is shown scaled (a 5 kHz GFSK carrier, a 20 kHz AM carrier), it says so beside the controls and gives the real numbers.',
+    ],
+  },
+  {
+    id: 'checks', title: 'How the numbers are checked',
+    items: [
+      'A numerics bench (`npm test`) runs several hundred checks against closed forms: Bessel lines, Carson’s rule, BER theory, the Nyquist criterion, Parseval, the mixer’s products, and so on. A golden file holds the numbers every tab shows at its defaults, so a change that moves one is noticed.',
+      'A browser test drives every tab, control, export and link in headless Chromium, and a browser audit reloads random settings from their own share links and reads every readout back.',
+      'An independent reference in NumPy and SciPy, sharing no code with the lab, recomputes 245 of its numbers from textbook definitions. The December 2026 audit record in the repository lists what it found and what changed.',
+    ],
+  },
+  {
+    id: 'simplifications', title: 'Deliberate simplifications',
+    items: [
+      'SSB is upper sideband only.',
+      'The Demodulation and Superhet tabs use exact (zero-phase, brick-wall) filters where a radio would use real ones, so that what you see is the modulation, not the filter; the Superhet tab offers a ceramic-filter shape for comparison.',
+      'The DSSS theory curve treats a jammer as Gaussian noise after despreading; the simulated points show where that holds.',
+      'LoRa is the chirp and the dechirp only: no Gray coding, interleaving, forward error correction or sync preamble, so its curves sit a little below a real LoRa radio’s.',
+      'OFDM charges E_b/N₀ to the data subcarriers only; the prefix and preamble overheads are not counted against it.',
+      'The receivers know the carrier frequency and symbol timing (apart from the offsets you dial in): there is no synchronization loop.',
+      'Hardware stays out of this lab. It is the no-board simulation, usable at any level; labs with real boards live in their own repositories in this organization and can link here for the theory.',
+    ],
+  },
+];
+
 export function renderAbout(tabs, go) {
   const page = el('article', { class: 'about-page' });
+  const tabLink = (t, text) => { const a = el('a', { href: `?tab=${t.id}`, class: 'link', text }); a.addEventListener('click', (e) => { e.preventDefault(); go(t.id); }); return a; };
   page.append(
     el('h1', { text: 'Signals & Modulation Lab' }),
-    el('p', { text: 'Browser simulations for an introduction to communication systems: analog modulation, demodulation in noise, digital constellations and bit error rate, a GFSK link (the nRF24L01 and Bluetooth modulation), a superheterodyne AM receiver, OFDM, spread spectrum (DSSS and LoRa), sampling, time and frequency views, and the FFT. Everything runs in the page; no board is needed. Every view can be shared as a link, and the noise is seeded so a link reproduces exactly what a student saw.' }),
+    el('p', { text: 'Browser simulations for an introduction to communication systems: analog modulation, demodulation in noise, a superheterodyne AM receiver, digital constellations and bit error rate, a GFSK link (the nRF24L01 and Bluetooth modulation), OFDM, spread spectrum (DSSS and LoRa), sampling, time and frequency views, and the FFT. Everything runs in the page; no board is needed. Every view can be shared as a link, and the noise is seeded so a link reproduces exactly what a student saw.' }),
     el('p', { text: `Build: ${SEMESTER}. Exported files carry this tag in their names.` }),
   );
+  // contents: the tabs in their top-bar groups, then the general sections
+  const nav = el('nav', { class: 'about-nav', 'aria-label': 'On this page' });
+  const groups = new Map();
+  for (const t of tabs) { const g = t.group ?? 'Other'; if (!groups.has(g)) groups.set(g, []); groups.get(g).push(t); }
+  for (const [g, ts] of groups) nav.append(el('div', { class: 'about-nav-group' }, el('span', { class: 'about-nav-label', text: g }), ...ts.map((t) => el('a', { href: `#about-${t.id}`, text: t.short ?? t.title }))));
+  nav.append(el('div', { class: 'about-nav-group' }, el('span', { class: 'about-nav-label', text: 'Also' }), ...GENERAL.map((sec) => el('a', { href: `#about-${sec.id}`, text: sec.title })), el('a', { href: '#about-source', text: 'Source and reporting' })));
+  page.append(nav);
   for (const t of tabs) {
     const info = INFO[t.id];
-    const link = el('a', { href: `?tab=${t.id}`, class: 'link', text: 'Open tab →' });
-    link.addEventListener('click', (e) => { e.preventDefault(); go(t.id); });
-    page.append(el('h2', {}, el('span', { text: t.title }), link));
+    page.append(el('h2', { id: `about-${t.id}` }, el('span', {}, el('span', { class: 'about-group', text: t.group ?? '' }), el('span', { text: t.title })), tabLink(t, 'Open tab →')));
     if (!info) continue;
     page.append(
       el('h3', { text: 'What it shows' }), el('p', { text: info.what }),
@@ -177,9 +230,11 @@ export function renderAbout(tabs, go) {
       el('h3', { text: 'Look for' }), el('ul', {}, ...info.look.map((l) => el('li', { text: l }))),
     );
   }
+  for (const sec of GENERAL) page.append(el('h2', { id: `about-${sec.id}`, text: sec.title }), el('ul', {}, ...sec.items.map((l) => el('li', { text: l }))));
   page.append(
-    el('h2', { text: 'Coming later' }),
-    el('p', { text: 'A superheterodyne receiver (mixing to an intermediate frequency, image frequencies) together with a hardware mode that feeds real ESP32 ADC samples into these plots over Web Serial.' }),
+    el('h2', { id: 'about-source', text: 'Source, licence and reporting' }),
+    el('p', {}, el('span', { text: 'The lab is plain ES modules with no build step, GPL-2.0, at ' }), el('a', { href: REPO, class: 'link', target: '_blank', rel: 'noopener', text: REPO.replace('https://', '') }), el('span', { text: '. Equations are typeset by KaTeX (MIT licence), shipped with the page so nothing is fetched from elsewhere.' })),
+    el('p', { text: 'Something wrong or unclear? The Report button at the top opens an issue form with a link to the exact view you were looking at. Instructors: the Assignment link panel under the exports makes a link that starts students at a chosen view with a note.' }),
   );
   return page;
 }

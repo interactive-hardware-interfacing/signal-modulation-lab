@@ -223,10 +223,20 @@ console.log('ok  message box typing');
 // ---- About page equations are typeset
 await page.goto(`${base}?tab=about`, { waitUntil: 'networkidle' });
 {
-  const typeset = await page.$$eval('.about-page .katex', (e) => e.length);
+  const typeset = await page.$$eval('.about-page .katex-display', (e) => e.length);
   const fallback = await page.$$eval('.about-page .eq-fallback', (e) => e.length);
-  if (typeset < 15 || fallback) fail(`About equations: ${typeset} typeset, ${fallback} fell back to text`);
+  const expected = await page.evaluate(async () => { const { INFO } = await import('./app/about.js'); return Object.values(INFO).reduce((a, i) => a + i.eqs.length, 0); });
+  if (typeset !== expected || fallback) fail(`About equations: ${typeset} typeset of ${expected}, ${fallback} fell back to text`);
+  const errs = await page.$$eval('.about-page .katex-error', (e) => e.length);
+  if (errs) fail(`About equations: ${errs} rendered as a KaTeX error`);
   console.log(`ok  About equations (${typeset} typeset)`);
+  // the contents list: every link lands on a heading, and the page has no horizontal scroll
+  const dead = await page.$$eval('.about-nav a[href^="#"]', (as) => as.filter((a) => !document.getElementById(a.getAttribute('href').slice(1))).map((a) => a.textContent));
+  if (dead.length) fail(`About contents: links with no target: ${dead.join(', ')}`);
+  await page.click('.about-nav a[href="#about-simplifications"]');
+  const y = await page.evaluate(() => window.scrollY);
+  if (y < 200) fail(`About contents link did not scroll (scrollY ${y})`);
+  console.log('ok  About contents links');
 }
 
 // ---- marked audio and the matched-filter toggle

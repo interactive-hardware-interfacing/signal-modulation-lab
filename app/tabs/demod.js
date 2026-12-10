@@ -13,9 +13,11 @@ import { COLORS } from '../plot.js';
 import { sampleRate } from '../audio.js';
 
 // The plotted link: f_m = 1 kHz, f_c = 10 kHz, two message periods in 2048 samples (f_s = 1.024 MHz).
-const FM = 1000, FC = 10000, N = 2048, FS = N * FM / 2;
+export const FM = 1000, FC = 10000;
+const N = 2048, FS = N * FM / 2;
 // The readout link: 128 message periods, so the output SNR estimate is steady.
-const NL = 65536, FSL = NL * FM / 128;
+export const LONG_PERIODS = 128;
+const NL = 65536, FSL = NL * FM / LONG_PERIODS;
 
 export default {
   id: 'demod',
@@ -149,7 +151,7 @@ export default {
   readouts() {
     const L = this.Llong, coh = this.rxType === 'coherent';
     const out = [
-      { label: 'Output SNR (measured)', value: L.outSnrDb < -60 ? '< −60 dB' : `${L.outSnrDb.toFixed(1)} dB`, note: 'noise + distortion after the gain is taken out, over 128 message periods' },
+      { label: 'Output SNR (measured)', value: L.outSnrDb < -60 ? '< −60 dB' : `${L.outSnrDb.toFixed(1)} dB`, note: `noise + distortion after the gain is taken out, over ${LONG_PERIODS} message periods` },
       coh
         ? (this.tx === 'SSB'
           ? { label: 'Theory 2·SNR_2B (at φ = 0)', value: Number.isFinite(this.theory) ? `${this.theory.toFixed(1)} dB` : '−∞ dB' }

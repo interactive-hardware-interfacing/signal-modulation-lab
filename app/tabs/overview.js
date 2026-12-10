@@ -6,7 +6,7 @@ import { slider, checkbox, textInput, el } from '../ui.js';
 import { getNum, getStr, getBool, toCsv } from '../state.js';
 import { COLORS } from '../plot.js';
 
-const T = 0.5, N = 3000;
+export const T = 0.5, N = 3000; // seconds shown, points (the About page quotes these)
 const COLS = [['am', 'AM'], ['fm', 'FM'], ['psk', 'PSK']];
 const ROWS = [['m', 'message m(t)'], ['c', 'carrier c(t)'], ['s', 'modulated s(t)']];
 

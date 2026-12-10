@@ -10,7 +10,7 @@ import { getNum, getStr, getBool, toCsv } from '../state.js';
 import { COLORS } from '../plot.js';
 
 // Scaled so the waveform is visible: 1 kbit/s on a 5 kHz carrier, 64 samples per bit.
-const RB = 1000, FC = 5000, SPB = 64;
+export const RB = 1000, FC = 5000, SPB = 64; // the About page quotes these
 
 /** Real radios, as (h, BT); BT = null means no Gaussian filter. MSK is FSK with h = ½. */
 export const PRESETS = [
