@@ -17,6 +17,7 @@ body:
         - Overview
         - Analog
         - Demod
+        - Superhet
         - Digital
         - GFSK
         - OFDM
