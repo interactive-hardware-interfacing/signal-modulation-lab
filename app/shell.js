@@ -101,7 +101,11 @@ export class Shell {
         this.plots.set(card.id, { html: body, fig });
       } else {
         const box = el('div', { class: 'plot-box' });
-        box.style.aspectRatio = String(card.aspect ?? 2.1);
+        // wide cards (aspect up to 4.8) would be thin strips on a phone: below 700 px the CSS
+        // switches to --aspect-narrow, capped at 1.8
+        const aspect = card.aspect ?? 2.1;
+        box.style.setProperty('--aspect', String(aspect));
+        box.style.setProperty('--aspect-narrow', String(Math.min(aspect, 1.8)));
         const canvas = el('canvas', { role: 'img', 'aria-label': card.title });
         box.append(canvas);
         fig.append(box);

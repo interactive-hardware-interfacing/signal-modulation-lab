@@ -2,6 +2,7 @@
 import overview from './overview.js';
 import analog from './analog.js';
 import demod from './demod.js';
+import superhet from './superhet.js';
 import digital from './digital.js';
 import gfsk from './gfsk.js';
 import sampling from './sampling.js';
@@ -10,4 +11,4 @@ import fft from './fft.js';
 import ofdm from './ofdm.js';
 import spread from './spread.js';
 
-export const TABS = [overview, analog, demod, digital, gfsk, ofdm, spread, sampling, timefreq, fft];
+export const TABS = [overview, analog, demod, superhet, digital, gfsk, ofdm, spread, sampling, timefreq, fft];

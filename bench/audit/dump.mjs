@@ -3,7 +3,7 @@
 const R = new URL('../../core/', import.meta.url).href;
 const M = await import(R + 'modulation.js'), Dm = await import(R + 'demod.js'), D = await import(R + 'digital.js');
 const G = await import(R + 'gfsk.js'), S = await import(R + 'sampling.js'), F = await import(R + 'dft.js');
-const O = await import(R + 'ofdm.js'), SP = await import(R + 'spread.js'), TF = await import(R + 'timefreq.js');
+const O = await import(R + 'ofdm.js'), SP = await import(R + 'spread.js'), TF = await import(R + 'timefreq.js'), SH = await import(R + 'superhet.js');
 const out = {};
 // 1. analog spectra, occupied and rule bandwidths
 out.analog = [];
@@ -42,4 +42,21 @@ out.lora = SP.LORA_SER_TABLE;
 out.dsss = [[4, 5, 31], [8, 3, 11], [10, 10, 63]].map(([e, j, n]) => [e, j, n, SP.dsssBerApprox(e, j, n)]);
 // 10. time-frequency closed forms
 out.tf = TF.PULSES.map(([id]) => ({ id, X: [0, 0.3, 0.75, 1.6].map((f) => TF.pulseTransform(id, f, { width: 1 })) }));
+// 11. superheterodyne: per-station IF power (analytic accounting) and the recovered audio
+out.superhet = [
+  { preset: 'image', dial: 600e3, fIF: 455e3, side: 'high', Q: 5, ifShape: 'ideal', ifBw: 10e3 },
+  { preset: 'image', dial: 600e3, fIF: 455e3, side: 'high', Q: 1.5, ifShape: 'ceramic', ifBw: 12e3 },
+  { preset: 'crowded', dial: 1000e3, fIF: 455e3, side: 'high', Q: 5, ifShape: 'ceramic', ifBw: 10e3 },
+  { preset: 'crowded', dial: 1000e3, fIF: 455e3, side: 'low', Q: 20, ifShape: 'ideal', ifBw: 22e3 },
+  { preset: 'quiet', dial: 1000e3, fIF: 700e3, side: 'high', Q: 5, ifShape: 'ideal', ifBw: 9e3, program: 'wide' },
+  { preset: 'image', dial: 880e3, fIF: 262.5e3, side: 'low', Q: 8, ifShape: 'ceramic', ifBw: 8e3 },
+].map((c) => {
+  const r = SH.simulate({ ...c, noiseDb: -Infinity });
+  const st = SH.stations(c.preset, { program: c.program ?? 'tone' }).map((s) => {
+    const k = SH.CONTENT[s.content];
+    let pk = 0; for (let i = 0; i < 8000; i++) { const t = i / 8000 / 125; let v = 0; for (const { f, a } of k.tones) v += a * Math.cos(2 * Math.PI * f * t); pk = Math.max(pk, Math.abs(v)); }
+    return { f: s.f, A: s.A, tones: k.tones.map(({ f, a }) => [f, a * SH.MU / pk]) };
+  });
+  return { ...c, stations: st, fLO: r.fLO, powerIF: r.sta.map((s) => s.powerIF), audio: Array.from(r.audio), tAudio: Array.from(r.tAudio), agcRef: r.agcRef };
+});
 console.log(JSON.stringify(out));

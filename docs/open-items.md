@@ -3,13 +3,20 @@
 What is left, roughly in the order it should happen. Items that are decisions rather than work
 are marked **decide**.
 
+## Timeline
+
+Functionality testing with TAs now (spring 2027 deployment, at least three months out); an
+accessibility audit (WCAG 2.1 AA) once TA testing is done, before students use it.
+
 ## 1. Getting it live
 
 - [ ] Push to `interactive-hardware-interfacing/signal-modulation-lab` (the repo is still empty).
 - [ ] Settings → Pages → Source: **GitHub Actions**, then check the first deploy and the live URL.
 - [ ] Create the `numerics` and `content` labels (`bug` and `enhancement` exist by default);
       GitHub does not create labels from issue forms, so those two forms file unlabelled until then.
-- [ ] Add the lab to the Simulations section of the org site, next to the EMF lab.
+- [x] Add the lab to the Simulations section of the org site, next to the EMF lab (patches for
+      `interactive-hardware-interfacing.github.io` and `.github/profile/README.md`, with an
+      *in testing* chip to delete at launch).
 - [ ] Open it on the classroom machines and one phone: audio, layout, speed. The smoke test covers
       Chromium only; Safari and Firefox have not been tried.
 - [ ] **decide**: page title "Signals & Modulation Lab" vs the repo name "signal-modulation-lab".
@@ -65,9 +72,14 @@ These are deliberate, but an instructor should agree with them before students u
 
 ## 3. Features (planned)
 
-- [ ] **Superheterodyne / IF mixing together with hardware mode** (deferred on purpose): local
-      oscillator, image frequency, IF filter; real ESP32 ADC samples over Web Serial into the
-      same plots, with a `PROTOCOL.md` and wiring like the other hardware repos.
+- [x] **Superheterodyne / IF mixing** as a simulation tab (single conversion, real broadcast-band
+      numbers, tone/wideband program, station layouts).
+- [ ] **Double conversion**: a separate demo, not a mode of the Superhet tab (it resolves the
+      image-versus-selectivity dilemma that tab poses; first IF high, second IF at 455 kHz).
+- **decide → decided:** hardware is a **separate repository**, not a mode of this lab, so the
+      simulation stays usable at every level of instruction. A hardware lab (ESP32 ADC samples
+      over Web Serial, a receiver chain) gets its own repo with `PROTOCOL.md`, firmware and
+      wiring, in the Wireless or Electronics lab track, and links here for the theory.
 - [ ] FM discriminator and a PLL that visibly locks, in the Demodulation tab.
 - [ ] ASK and FSK as time-domain warm-ups before the I/Q plane.
 - [ ] Microphone input for the spectrogram (needs a permission flow; does not work in sandboxed previews).

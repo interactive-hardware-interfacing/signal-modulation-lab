@@ -20,7 +20,7 @@ const server = createServer(async (req, res) => {
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const base = `http://127.0.0.1:${server.address().port}/`;
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined, args: ['--no-sandbox', '--no-proxy-server'] });
-const TABS = ['overview', 'analog', 'demod', 'digital', 'gfsk', 'ofdm', 'spread', 'sampling', 'timefreq', 'fft'];
+const TABS = ['overview', 'analog', 'demod', 'superhet', 'digital', 'gfsk', 'ofdm', 'spread', 'sampling', 'timefreq', 'fft'];
 const BAD = /NaN|Infinity|undefined|\[object|null(?![a-z])|(^|[^\d.\w])[-−]0(\.0+)?(?![\d.])/;
 const findings = [];
 const note = (tab, what) => { findings.push(`${tab}: ${what}`); };
@@ -41,7 +41,7 @@ const snapshot = (page) => page.evaluate(() => {
   return { ctl, readouts: document.getElementById('readouts').innerText, status: document.getElementById('status').innerText };
 });
 
-for (const tab of TABS) {
+for (const tab of (process.env.ONLY ? TABS.filter((t) => process.env.ONLY.split(',').includes(t)) : TABS)) {
   const page = await newPage();
   await page.goto(`${base}?tab=${tab}`, { waitUntil: 'networkidle' });
   await settle(page);

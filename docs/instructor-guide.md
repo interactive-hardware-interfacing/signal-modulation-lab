@@ -13,9 +13,11 @@
    BPSK/QPSK; bring in OOK for the simplest radios, 16- to 256-QAM for spectral efficiency, and
    the differential and offset schemes when carrier recovery and amplifiers come up.
 5. **GFSK** (with the MSK and GMSK presets) for the nRF24L01 and Bluetooth.
-6. **Time ↔ Freq** before or alongside the FFT tab: the transform pairs, and what stretching, delaying and modulating do in each domain. It is a good bridge from Analog (a carrier copies the spectrum to ±f_c) to Digital (short symbols need wide bandwidth).
-7. **OFDM** after the FFT tab: the transmitter is an inverse FFT, the receiver an FFT.
-8. **Spread spectrum** last: DSSS against a jammer, then LoRa below the noise.
+6. **Superhet** after Demodulation: the receiver around the detector students already know. Start
+   with the image layout and the Listen button, then the IF and Q sliders.
+7. **Time ↔ Freq** before or alongside the FFT tab: the transform pairs, and what stretching, delaying and modulating do in each domain. It is a good bridge from Analog (a carrier copies the spectrum to ±f_c) to Digital (short symbols need wide bandwidth).
+8. **OFDM** after the FFT tab: the transmitter is an inverse FFT, the receiver an FFT.
+9. **Spread spectrum** last: DSSS against a jammer, then LoRa below the noise.
 
 ## Sharing a set-up
 
@@ -62,6 +64,10 @@ Bump the tag at the start of each term.
 | Why does Wi-Fi drop from 256-QAM to 16-QAM far from the router? | Digital, 256-QAM vs 16-QAM BER curves at 15–20 dB |
 | Why differential PSK? | Digital, DBPSK vs BPSK with a 60° phase offset |
 | Why O-QPSK / π/4-DQPSK? | Digital, the I/Q trajectory card: QPSK goes through zero |
+| Why does a radio need an IF at all? | Superhet: the preselector curve is far too wide to separate stations 10 kHz apart; the IF filter does it |
+| What is an image, and why can't the IF filter remove it? | Superhet, image layout: 600 and 1510 kHz land on the same 455 kHz line |
+| Why 455 kHz, and why the LO above? | Superhet: move the IF and watch the image and the IF filter's Q; switch the LO below and read the tuning ratio |
+| Selectivity versus fidelity | Superhet: wideband program, then narrow the IF bandwidth and listen |
 | Why does a shorter pulse need more bandwidth? | Time ↔ Freq, rectangular pulse: halve τ, or stretch with a = 2; duration × bandwidth stays put |
 | What does a delay do to a spectrum? | Time ↔ Freq, delay the pulse: magnitude unchanged, phase tilts |
 | Why does AM put copies at ±f_c? | Time ↔ Freq, any pulse on a carrier |

@@ -87,6 +87,12 @@
   "timefreq.rect.dur99_ms": 0.98828125,
   "timefreq.square.lines": 200,
   "timefreq.square.power_lines": 0.9979418290592061,
+  "superhet.default.lo_khz": 1055,
+  "superhet.default.image_rejection_db": 20.54181889787085,
+  "superhet.default.image_at_if_db": -10.5415249745466,
+  "superhet.default.audio_rms": 0.6658137347516522,
+  "superhet.crowded.ceramic.adjacent_db": 24.142120267013745,
+  "superhet.lo_ratio.low_side": 16.6,
   "fft.default.amp_k3": 0.9999999999999997,
   "sampling.alias_7_at_8": 1
 }

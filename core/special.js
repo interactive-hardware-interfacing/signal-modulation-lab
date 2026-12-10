@@ -36,7 +36,12 @@ export function besselJ(n, x) {
   return n < 0 && m % 2 === 1 ? -sum : sum;
 }
 
-/** In-place iterative radix-2 FFT. re and im are Float64Arrays whose length is a power of two. */
+/**
+ * In-place iterative radix-2 FFT. re and im are Float64Arrays whose length is a power of two.
+ * Swaps use temporaries, not destructuring, so a transform allocates nothing. (A cached twiddle
+ * table was tried and was slower: its strided reads in the early stages miss the cache, where
+ * this running recurrence stays in registers.)
+ */
 export function fft(re, im) {
   const n = re.length;
   if (n & (n - 1)) throw new Error('fft length must be a power of two');
@@ -45,17 +50,17 @@ export function fft(re, im) {
     for (; j & bit; bit >>= 1) j ^= bit;
     j ^= bit;
     if (i < j) {
-      [re[i], re[j]] = [re[j], re[i]];
-      [im[i], im[j]] = [im[j], im[i]];
+      let t = re[i]; re[i] = re[j]; re[j] = t;
+      t = im[i]; im[i] = im[j]; im[j] = t;
     }
   }
   for (let len = 2; len <= n; len <<= 1) {
-    const ang = -2 * Math.PI / len;
+    const ang = -2 * Math.PI / len, half = len >> 1;
     const wr = Math.cos(ang), wi = Math.sin(ang);
     for (let i = 0; i < n; i += len) {
       let cr = 1, ci = 0;
-      for (let k = 0; k < len / 2; k++) {
-        const a = i + k, b = a + len / 2;
+      for (let k = 0; k < half; k++) {
+        const a = i + k, b = a + half;
         const tr = re[b] * cr - im[b] * ci;
         const ti = re[b] * ci + im[b] * cr;
         re[b] = re[a] - tr; im[b] = im[a] - ti;

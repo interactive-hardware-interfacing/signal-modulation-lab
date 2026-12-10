@@ -14,6 +14,7 @@ import * as F from '../../core/dft.js';
 import * as await_ofdm from '../../core/ofdm.js';
 import * as SP from '../../core/spread.js';
 import * as TFQ from '../../core/timefreq.js';
+import * as SH from '../../core/superhet.js';
 import { mulberry32 as rngG, gaussian as gaussG } from '../../core/rng.js';
 
 const FILE = join(dirname(fileURLToPath(import.meta.url)), '..', 'golden.json');
@@ -76,6 +77,16 @@ export function goldenValues() {
     const L = TFQ.periodicLines('square', { f0: 1 });
     g['timefreq.square.lines'] = L.length;
     g['timefreq.square.power_lines'] = L.reduce((s, l) => s + l.mag ** 2, 0);
+  }
+  // Superhet tab defaults: image preset, 600 kHz, 455 kHz IF, LO above, Q 5, ideal 10 kHz IF filter
+  {
+    const r = SH.simulate({ noiseDb: -Infinity });
+    g['superhet.default.lo_khz'] = r.fLO / 1e3;
+    g['superhet.default.image_rejection_db'] = SH.imageRejectionDb(600e3, r.fImage, 5);
+    g['superhet.default.image_at_if_db'] = 10 * Math.log10(r.sta.find((s) => s.role === 'image').powerIF / r.wantedIF);
+    g['superhet.default.audio_rms'] = Math.sqrt(r.audio.reduce((a, v) => a + v * v, 0) / r.audio.length);
+    g['superhet.crowded.ceramic.adjacent_db'] = SH.adjacentRejectionDb(1000e3, 1455e3, 455e3, 5, 10e3, 'ceramic');
+    g['superhet.lo_ratio.low_side'] = SH.loRange(455e3, 'low').ratio;
   }
   // FFT tab default: one tone at 3 bins, N = 32
   g['fft.default.amp_k3'] = F.amplitudes(F.dft(F.samples('tone', { N: 32, f: 3 })))[3];

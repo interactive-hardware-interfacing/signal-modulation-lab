@@ -356,6 +356,50 @@ for row in lab['tf']:
         worst = max(worst, abs(R - re_), abs(I - im_))
     rec('Fourier pair', row['id'], 'closed form', f'quad, max |Δ| {worst:.1e}', worst < 1e-6)
 
+# ---------------------------------------------------------------- 11. superheterodyne receiver
+# Built from the block diagram: the antenna signal summed in the time domain, the preselector as
+# a resonator response on the FFT, a real mixer, the IF filter, scipy's Hilbert envelope.
+def superhet_ref(c, only=None):
+    fs, N = 16_384_000, 1 << 17
+    t = np.arange(N) / fs
+    x = np.zeros(N)
+    for i, st in enumerate(c['stations']):
+        if only is not None and i != only:
+            continue
+        m = sum(a * np.cos(2 * np.pi * f * t) for f, a in st['tones'])
+        x += st['A'] * (1 + m) * np.cos(2 * np.pi * st['f'] * t)
+    f = np.fft.rfftfreq(N, 1 / fs)
+    X = np.fft.rfft(x)
+    with np.errstate(divide='ignore', invalid='ignore'):
+        Hp = 1 / (1 + 1j * c['Q'] * (f / c['dial'] - c['dial'] / f))
+    Hp[0] = 0
+    xp = np.fft.irfft(X * Hp, N)
+    y = xp * np.cos(2 * np.pi * c['fLO'] * t)
+    Y = np.fft.rfft(y)
+    u = (f - c['fIF']) / (c['ifBw'] / 2)
+    Hif = (np.abs(u) <= 1 + 1e-9).astype(float) if c['ifShape'] == 'ideal' else 1 / np.sqrt(1 + u ** 8)
+    yif = np.fft.irfft(Y * Hif, N)
+    env = np.abs(signal.hilbert(yif))
+    E = np.fft.rfft(env)
+    E[0] = 0
+    E[f > c['ifBw'] / 2 + 1e-9] = 0
+    audio = np.fft.irfft(E, N)
+    return np.mean(yif ** 2), audio
+
+
+for c in lab['superhet']:
+    tag = f"{c['preset']} {c['dial']/1e3:.0f} kHz, IF {c['fIF']/1e3:g}, LO {c['side']}, Q {c['Q']}, {c['ifShape']} {c['ifBw']/1e3:g} kHz"
+    worst = 0
+    for i, p_lab in enumerate(c['powerIF']):
+        p_ref, _ = superhet_ref(c, only=i)
+        if max(p_lab, p_ref) > 1e-12:
+            worst = max(worst, abs(10 * np.log10(max(p_lab, 1e-300) / max(p_ref, 1e-300))))
+    rec('superhet IF power per station', tag, f"{len(c['powerIF'])} stations", f'max |Δ| {worst:.2e} dB', worst < 1e-3)
+    _, audio = superhet_ref(c)
+    ref = audio[::64] / (c['agcRef'] * 0.8)
+    err = np.max(np.abs(ref - np.array(c['audio'])))
+    rec('superhet recovered audio', tag, 'lab chain', f'max |Δ| {err:.1e} (AGC scale)', err < 1e-3)
+
 # ---------------------------------------------------------------- report
 w = max(len(r[1]) for r in rows)
 bad = [r for r in rows if r[4] != 'ok']

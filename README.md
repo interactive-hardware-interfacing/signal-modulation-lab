@@ -1,10 +1,11 @@
 # signal-modulation-lab
 
 Browser simulations for an introduction to communication systems: what AM, FM and other
-modulated signals look like, how demodulation works in noise, constellations and bit error
-rate, and sampling. One static page with four tabs and an About page. No board is needed;
-everything runs in the page. Served from GitHub Pages; plain ES modules, no build step, no
-dependencies.
+modulated signals look like, how demodulation and a superheterodyne receiver work, digital
+constellations and bit error rate, GFSK, OFDM, spread spectrum, sampling, time and frequency,
+and the FFT. One static page with eleven tabs and an About page. No board is needed; everything
+runs in the page (hardware labs live in their own repositories). Served from GitHub Pages; plain
+ES modules, no build step, no dependencies (KaTeX is vendored).
 
 Live site: https://interactive-hardware-interfacing.github.io/signal-modulation-lab/
 
@@ -19,6 +20,7 @@ every deploy).
 | Overview | AM, FM and PSK side by side on one carrier: message, carrier and modulated signal in a 3 × 3 grid (from `modulation_comparison.m`), slowed down so every cycle is visible. | Closed form |
 | Analog modulation | AM, DSB-SC, SSB, FM and PM of a sine, two-tone or square message: the message, the modulated wave with its envelope, the line spectrum with the 2W / W / Carson bandwidth, the instantaneous frequency. Sideband power, 98% bandwidth, overmodulation warning. Listen: the same modulation moved into the audio band (AM as tremolo, FM as vibrato). | Complex envelope; spectrum by FFT over one message period (FM lines equal \|Jₙ(β)\|) |
 | Demodulation | AM, DSB-SC or SSB through additive white Gaussian noise, a front-end band-pass, then an envelope detector or a coherent (product) detector with a phase-error knob. Settable receiver bandwidth B (default 8 kHz) and a choice of quoting the SNR in the receiver band 2B or the message band 2W, with both shown. A dB spectrum of the transmitted and noisy received signal shows where AM, DSB-SC and SSB differ; the output SNR follows γ·μ²P_m/(1+μ²P_m) for AM and γ for DSB-SC and SSB. Received, detector-output and recovered-vs-original traces; measured output SNR against 2μ²P_m/(1+μ²P_m)·SNR·cos²φ; envelope-detector threshold and overmodulation warnings. Listen: received signal, recovered message, original message, with the receiver running at the audio rate. | Periodic window, exact FFT brick-wall filters, seeded noise |
+| Superhet | A single-conversion superheterodyne AM receiver at real broadcast-band frequencies (530–1700 kHz, 455 kHz IF): the antenna spectrum with a preselector that tracks the dial, the mixer's difference and sum products, a zoom on the IF before and after the IF filter (mirrored when the LO is above), the audio, and bars for how much of each station got through. Layouts: a strong station on the image, a crowded band, a quiet band. Controls for the IF, LO above or below, preselector Q, ideal or ceramic IF filter and its bandwidth, a tone or wideband program, other stations' level, noise. Listen to the radio output and to the tuned station alone. | 16.384 MHz over 8 ms, exact bin-by-bin filters; mixer as the exact spectral shift (checked against the time-domain product); ideal envelope; per-station accounting from the filter responses |
 | Digital modulation | Eleven Gray-coded schemes in four groups: phase (BPSK, QPSK, 8-PSK), QAM (16, 64, 256), amplitude (OOK, 4-ASK) and constant-envelope / differential (DBPSK, π/4-DQPSK, O-QPSK). An I/Q trajectory card shows which schemes pass through zero. Differential schemes decode with no carrier phase. Constellation cloud with decision boundaries and wrong decisions in red; phase and frequency offset. **Send a message**: type text and follow it from ASCII to bits to symbols, through the channel, and back to (possibly garbled) text. A **sampling-instant slider**: every decision goes through the root-raised-cosine waveform and the matched filter, sampled where the student says, so the cloud smears and the BER rises as the sample leaves the eye's centre. The transmitted **passband** signal of the message (rectangular pulses as in `PSK_example.m`, or raised cosine). Transmitted I/Q waveforms, an eye diagram with a matched-filter toggle (root-raised-cosine pulses, so students see what the receive filter does), **BER vs E_b/N₀** with theory curves, a simulated point with a 95% bar, and a one-click measured sweep. | Monte Carlo over 24 000 bits; raised-cosine pulses (α = 0.35) |
 | GFSK link | The nRF24L01 / Bluetooth modulation, ported from the EGRE 201 MATLAB demos: a typed message → 8-bit ASCII → NRZ → Gaussian filter (BT) → phase-continuous FM (index h) → noise → quadrature discriminator → bit slicer → received text. A **sample-point slider** moves where in each bit the receiver decides; the discriminator trace marks every sample (wrong ones red, wrong bits shaded) and an eye diagram shows why the edges fail. Spectrum against plain FSK with 99% bandwidths. | Standard Gaussian width σ = √ln2/(2πBT) (−3 dB at BT/T_b); FIR quadrature discriminator |
 | OFDM | Wi-Fi's modulation: a typed message on N = 16–64 subcarriers (BPSK to 64-QAM), the overlapping-but-orthogonal subcarrier spectra, one OFDM symbol in time with its cyclic prefix, a two-path echo channel and its \|H[k]\| (true and estimated from a preamble), the constellation before and after the one-tap equalizer, and bit errors per subcarrier. An echo longer than the prefix causes ISI no equalizer can fix. | Unitary IFFT/FFT; preamble channel estimate; equalizer estimated / ideal / none |
@@ -48,7 +50,7 @@ Open `index.html` through any static server (ES modules do not load from `file:/
 
 ```
 npm run serve          # python3 -m http.server 8000, then open http://localhost:8000
-npm test               # node bench/run.js: 766 checks, about 7 s
+npm test               # node bench/run.js: 820 checks, about 11 s
 npm run smoke          # headless Chromium through every tab and control (needs playwright)
 npm run verify         # independent re-derivation in NumPy/SciPy (needs both) + browser audit
 ```
@@ -64,6 +66,7 @@ npm run verify         # independent re-derivation in NumPy/SciPy (needs both) +
 | `demod.js` | exact filters, noise level before and after the front end, receiver gain cos φ, output SNR against 2μ²P_m/(1+μ²P_m)·SNR, receiver bandwidth and the 2B/2W SNR reference, threshold effect, overmodulation, determinism |
 | `digital.js` | unit energy, Gray coding, text → symbols → text for every scheme, channel offsets, BER simulation against theory, exact theory against an independent NumPy/SciPy reference (and how far the nearest-neighbour approximation drifts), raised-cosine ISI, root-raised-cosine matched filter (zero ISI, noise back to σ²); for the added schemes: waveform BER of all eleven against theory, Marcum Q and I₀, differential decoding under a 70° rotation, envelope minima of QPSK vs O-QPSK and π/4-DQPSK, the O-QPSK half-symbol offset |
 | `ofdm.js` | IFFT/FFT round trip and power, subcarrier orthogonality, the echo's \|H[k]\|, exact preamble estimate without noise, errors without an equalizer and with an echo longer than the prefix, BER with ideal equalization against theory, cost of estimating the channel |
+| `superhet.js` | the frequency plan (LO, image, no aliasing at the extremes), preselector −3 dB width and image rejection, IF filter skirts, adjacent-channel rejection, the mixer's sum and difference lines, the wanted station and its image on one IF bin, the spectral-shift mixer against a time-domain multiplication, per-station IF power against the simulated spectra, IF noise density, recovered audio (level, phase delay, nothing else), sideband trimming by a sharp preselector, treble lost through a narrow IF, listening against the full chain |
 | `timefreq.js` | FFT of every pulse against its closed-form pair (also after stretch, delay and carrier), Parseval, Y(0) = area, the scaling, delay (magnitude unchanged, phase slope) and modulation theorems, duration × bandwidth invariant under stretching; square, pulse-train, triangle, AM and FM lines against closed forms; the lines rebuild y(t) after all three operations |
 | `spread.js` | Barker and m-sequence autocorrelation, DSSS despreading, ≥ 10× fewer errors with spreading against a jammer, no gain against white noise, BER near the jammer-as-noise approximation, LoRa chirp envelope and exact dechirping, bits ↔ chirps, sensitivity by SF, the precomputed SER table against a live run |
 | `sampling.js` | alias frequency (range, periodicity, mirror), zones, sinc reconstruction, window leakage, periodic windows (a tone on a bin fills exactly three Hann bins), chirp spectrogram tracking |
@@ -71,15 +74,16 @@ npm run verify         # independent re-derivation in NumPy/SciPy (needs both) +
 | `gfsk.js` | Gaussian filter −3 dB at BT/T_b, phase continuity, noiseless round trips for BT 0.3 → ∞, discriminator levels, centre vs edge sampling, spectrum narrowing with BT, determinism |
 | `audio.js` | clip lengths and levels, AM loudness swing (1−μ)/(1+μ), FM constant loudness, receiver clip silent at φ = 90° |
 | `app.js` | link sanitizing (hostile notes, unknown keys, prototype pollution, long values), URL-state helpers, CSV and export names, plot ticks, theme palettes and contrast, KaTeX rendering of every equation, the report link against the issue forms, every tab listed in both bug forms, on/off settings written to the URL as 1/0, the tab registry, the page skeleton |
-| `golden.js` | 90 numbers the tabs show at their defaults, frozen in `bench/golden.json` |
+| `golden.js` | 96 numbers the tabs show at their defaults, frozen in `bench/golden.json` |
 
 ### Audit (before each semester)
 
 `npm run verify` runs two things that the everyday tests do not:
 
-- `bench/audit/dump.mjs` + `bench/audit/ref.py`: the lab's numbers for 233 cases (analog line
+- `bench/audit/dump.mjs` + `bench/audit/ref.py`: the lab's numbers for 245 cases (analog line
   spectra and bandwidths, demodulated SNR, every BER curve, the GFSK filter, aliasing, windows,
-  the DFT, OFDM with ideal and estimated channels, LoRa symbol errors, DSSS, Fourier pairs)
+  the DFT, OFDM with ideal and estimated channels, LoRa symbol errors, DSSS, Fourier pairs, the
+  superheterodyne receiver's per-station IF power and audio)
   recomputed from textbook definitions in NumPy/SciPy, sharing no code with the lab.
 - `bench/audit/browser.mjs`: on every tab, 20 random settings each reloaded from their own share
   link (every control and readout must come back identical), readouts scanned for NaN, Infinity
@@ -131,6 +135,7 @@ core/                   the numerics, no DOM: everything runs under node in the 
   gfsk.js               Gaussian filter, GFSK modulator, quadrature discriminator, bit slicer, spectrum
   dft.js                the DFT term by term, amplitudes, inverse DFT between samples, the FFT tab's signals
   ofdm.js               subcarriers, unitary IFFT/FFT, cyclic prefix, echo channel, preamble estimate, one-tap equalizer
+  superhet.js           AM superheterodyne: stations, tracking preselector, mixer, IF filter, envelope + AGC, listening
   timefreq.js           pulses and periodic signals, numerical and closed-form transforms, Fourier-series lines, the three operations
   spread.js             PN codes (Barker, m-sequences), DSSS with a jammer, LoRa chirps, dechirp + FFT, SER table
   audio.js              audio clips built from the same numerics
@@ -164,11 +169,13 @@ docs/
 
 ## Roadmap
 
-Deferred on purpose, to be built together once these tabs are stable:
-
-- **Superheterodyne / IF mixing**: local oscillator, image frequency, IF filter.
-- **Hardware mode**: real ESP32 ADC samples over Web Serial feeding the same plots (as in the
-  other repos in this organization).
+- **Double conversion** belongs in a separate demo: it answers the dilemma the Superhet tab
+  poses (image rejection against IF selectivity) and deserves its own page.
+- **Hardware stays out of this repository.** This lab is the no-hardware simulation, so it works
+  for any course level and on any device. Labs with real boards (ESP32 ADC samples over Web
+  Serial, a receiver chain on the bench) belong in their own repositories under the Wireless or
+  Electronics lab tracks, like the other hardware tools in this organization, and can link here
+  for the theory.
 
 Also possible: an FM discriminator and a PLL in the Demodulation tab, ASK and FSK as time-domain
 warm-ups before the I/Q plane, and microphone input for the spectrogram.
