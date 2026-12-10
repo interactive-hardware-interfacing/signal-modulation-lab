@@ -103,8 +103,6 @@ assignment links (including a hostile link that tries to inject markup), dark mo
 equations, the audio marking, the GFSK sample-point slider (edge sampling must make more errors
 than centre sampling), both modes of the Spread spectrum tab, the grouped top bar fitting on one line (also in DejaVu Sans, the CI runner's wider font), and a 390 px phone layout. Both run in CI before every deploy.
 
-Open items, including tests still to write, are in `docs/open-items.md`.
-
 For the smoke test: `npm install --no-save playwright && npx playwright install chromium`, or set
 `CHROME_PATH` to an installed Chrome.
 
@@ -168,18 +166,6 @@ docs/
   page marks this on the button and with a warning badge. In the Demodulation tab the whole
   receiver runs at the audio sample rate on a carrier of f_s/8, to scale.
 
-## Roadmap
-
-- **Double conversion** belongs in a separate demo: it answers the dilemma the Superhet tab
-  poses (image rejection against IF selectivity) and deserves its own page.
-- **Hardware stays out of this repository.** This lab is the no-hardware simulation, so it works
-  for any course level and on any device. Labs with real boards (ESP32 ADC samples over Web
-  Serial, a receiver chain on the bench) belong in their own repositories under the Wireless or
-  Electronics lab tracks, like the other hardware tools in this organization, and can link here
-  for the theory.
-
-Also possible: an FM discriminator and a PLL in the Demodulation tab, ASK and FSK as time-domain
-warm-ups before the I/Q plane, and microphone input for the spectrogram.
 
 ## Reporting problems
 
