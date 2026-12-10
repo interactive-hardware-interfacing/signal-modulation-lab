@@ -82,6 +82,11 @@
   "spread.barker11.sum": 1,
   "spread.dsss.default.errors": 0,
   "spread.lora.sf8.-10dB.errors": 0,
+  "timefreq.rect.energy": 0.998046875,
+  "timefreq.rect.bw99_kHz": 8.53125,
+  "timefreq.rect.dur99_ms": 0.984375,
+  "timefreq.square.lines": 200,
+  "timefreq.square.power_lines": 0.9979418290592061,
   "fft.default.amp_k3": 0.9999999999999997,
   "sampling.alias_7_at_8": 1
 }

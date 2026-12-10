@@ -121,7 +121,13 @@ export default {
       const t = tb.slice(i0, i1);
       P.begin({ x: [lo, hi], y: [-1.9, 1.9], xLabel: `time (bits): character ${z + 1}, “${this.msg[z]}”`, yLabel: 's(t)' });
       P.line(t, L.r.slice(i0, i1), { color: COLORS.faint2, width: 1 });
-      P.line(t, L.tx.s.slice(i0, i1), { color: COLORS.red, width: 1.3 });
+      // redraw the transmitted carrier from its phase at 8× the simulation rate (the phase is smooth)
+      const K = 8, ph = new Float64Array(i1 - i0 + 1), fs = SPB * RB;
+      let acc = 0; for (let i = 0; i < i0; i++) acc += 2 * Math.PI * L.tx.fi[i] / fs;
+      for (let i = i0; i <= i1 && i < L.tx.fi.length; i++) { acc += 2 * Math.PI * L.tx.fi[i] / fs; ph[i - i0] = acc; }
+      const tf = [], sf = [];
+      for (let i = i0; i < i1 - 1; i++) for (let k = 0; k < K; k++) { const u = k / K; tf.push((i + u) / SPB); sf.push(Math.cos(ph[i - i0] + u * (ph[i - i0 + 1] - ph[i - i0]))); }
+      P.line(tf, sf, { color: COLORS.red, width: 1.3 });
       for (let k = lo; k < hi; k++) P.text(k + 0.5, 1.68, L.bits[k] ?? '', { align: 'center', font: '600 12px ui-monospace, Menlo, monospace', color: L.bits[k] === '1' ? COLORS.blue : COLORS.orange });
       P.legend([{ label: 'transmitted', color: COLORS.red }, { label: 'received (+ noise)', color: COLORS.faint2 }], { corner: 'br' });
     } else if (id === 'det') {

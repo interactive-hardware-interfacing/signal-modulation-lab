@@ -127,7 +127,7 @@ export default {
     // BER
     this.ber = D.simulateBerModem(this.s, this.eb, { nBits: BER_BITS, timing: this.tm, phaseDeg: this.ph, freqOffset: this.fo / 100, seed: this.seed + 17 });
     // passband for the first symbols of the message
-    this.pb = D.passbandPoints(this.msgTx.points.slice(0, cons.k >= 3 ? 8 : 12), { shape: this.shape, cycles: 3, qOffset: cons.qOffset });
+    this.pb = D.passbandPoints(this.msgTx.points.slice(0, cons.k >= 3 ? 8 : 12), { sps: 96, shape: this.shape, cycles: 3, qOffset: cons.qOffset });
     this.pbSpans = this.msgTx.spans.slice(0, cons.k >= 3 ? 8 : 12);
   },
 
@@ -213,7 +213,7 @@ export default {
         ...(this.sweep?.scheme === this.s ? [{ label: 'measured sweep', color: COLORS.orange, width: 2 }] : []),
       ]);
     } else if (id === 'pass') {
-      const { t, s, I, Q } = this.pb, nS = t.length ? t[t.length - 1] + 1 / 32 : 1;
+      const { t, s, I, Q } = this.pb, nS = t.length ? t[t.length - 1] + (t[1] - t[0]) : 1;
       const env = Array.from(I, (v, j) => Math.hypot(v, Q[j]));
       const a = Math.max(1.2, ...env) * 1.18;
       P.begin({ x: [0, nS], y: [-a, a], xLabel: 'time (symbols), 3 carrier cycles per symbol', yLabel: 's(t)' });

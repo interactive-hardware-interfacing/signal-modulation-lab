@@ -79,21 +79,22 @@ body.locked .workspace { grid-template-columns: minmax(0, 1fr) 290px; }
 .assign-preview { color: var(--ink); overflow-wrap: anywhere; }
 
 /* top bar */
-.topbar { display: flex; align-items: center; gap: 18px; padding: 8px 16px; background: var(--panel); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.topbar { display: flex; align-items: center; gap: 14px; padding: 8px 16px; background: var(--panel); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
 .brand { display: flex; flex-direction: column; line-height: 1.15; min-width: 170px; }
 .brand-title { font-weight: 700; font-size: 15px; }
 .brand-sub { font-size: 11px; color: var(--ink-2); }
-.tabs { display: flex; flex-wrap: wrap; gap: 2px 14px; flex: 1; align-items: flex-end; }
+.tabs { display: flex; flex-wrap: wrap; gap: 2px 10px; flex: 1; align-items: flex-end; }
 .tab-group { display: flex; flex-direction: column; gap: 0; }
-.tab-group-label { font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-2); padding: 0 7px; line-height: 1.2; }
+.tab-group-label { font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-2); padding: 0 5px; line-height: 1.2; }
 .tab-row { display: flex; flex-wrap: wrap; gap: 0 2px; }
 .tab {
-  font: inherit; font-size: 13px; padding: 4px 7px 7px; border: 0; border-bottom: 2px solid transparent;
+  font: inherit; font-size: 13px; padding: 4px 5px 7px; border: 0; border-bottom: 2px solid transparent;
   background: transparent; color: var(--ink-2); cursor: pointer; white-space: nowrap;
 }
 .tab:hover { color: var(--ink); }
 .tab[aria-selected=true] { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
-.topbar-actions { display: flex; gap: 8px; }
+.topbar-actions { display: flex; gap: 6px; }
+.topbar-actions .btn { padding: 6px 10px; font-size: 13px; }
 
 /* workspace */
 .workspace { flex: 1; display: grid; grid-template-columns: 290px minmax(0, 1fr) 290px; min-height: 0; }
@@ -210,3 +211,12 @@ body.about-mode .workspace { grid-template-columns: minmax(0, 1fr); }
   .card.span-2 { grid-column: auto; }
   .card.rows-2 { grid-row: auto; }
 }
+
+/* Time ↔ Freq: the rule card */
+.rules { display: grid; gap: 8px; }
+.rule { border-left: 3px solid var(--line); padding: 4px 0 4px 10px; color: var(--ink-2); }
+.rule.on { border-left-color: var(--accent); color: var(--ink); }
+.rule-head { font-weight: 600; font-size: 13px; }
+.rule-pair { font-family: var(--mono); font-size: 12.5px; margin: 2px 0; }
+.rule-said { font-size: 13px; }
+#controls .ctl-sec { font-size: 13px; font-weight: 600; margin: 16px 0 6px; padding-top: 10px; border-top: 1px solid var(--line); }

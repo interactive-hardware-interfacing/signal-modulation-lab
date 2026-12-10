@@ -258,6 +258,15 @@ console.log('ok  audio marking, matched-filter toggle');
   if ((await page.$$eval('#stage .rx-char', (e) => e.length)) !== 2) fail('GFSK: received text does not follow the message box');
   const h = await page.$eval('.topbar', (e) => e.getBoundingClientRect().height);
   if (h > 72) fail(`top bar wraps onto two lines at 1400 px (${h}px tall)`);
+  // the same with a wide fallback font (Ubuntu CI runners draw system-ui in DejaVu Sans, about 15%
+  // wider than Segoe UI, San Francisco or Inter), so a local pass means a CI pass
+  if (await page.evaluate(() => document.fonts.check('13px "DejaVu Sans"'))) {
+    const tag = await page.addStyleTag({ content: ':root { --sans: "DejaVu Sans", sans-serif; } body { font-family: "DejaVu Sans", sans-serif; }' });
+    await page.waitForTimeout(100);
+    const hw = await page.$eval('.topbar', (e) => e.getBoundingClientRect().height);
+    if (hw > 72) fail(`top bar wraps at 1400 px in DejaVu Sans, the CI runner's font (${hw}px tall)`);
+    await tag.evaluate((n) => n.remove());
+  }
   console.log(`ok  GFSK sample point (centre ${centre} errors, edge ${edge}), message box, top bar`);
 }
 

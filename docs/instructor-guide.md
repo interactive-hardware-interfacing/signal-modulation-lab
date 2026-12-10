@@ -13,8 +13,9 @@
    BPSK/QPSK; bring in OOK for the simplest radios, 16- to 256-QAM for spectral efficiency, and
    the differential and offset schemes when carrier recovery and amplifiers come up.
 5. **GFSK** (with the MSK and GMSK presets) for the nRF24L01 and Bluetooth.
-6. **OFDM** after the FFT tab: the transmitter is an inverse FFT, the receiver an FFT.
-7. **Spread spectrum** last: DSSS against a jammer, then LoRa below the noise.
+6. **Time ↔ Freq** before or alongside the FFT tab: the transform pairs, and what stretching, delaying and modulating do in each domain. It is a good bridge from Analog (a carrier copies the spectrum to ±f_c) to Digital (short symbols need wide bandwidth).
+7. **OFDM** after the FFT tab: the transmitter is an inverse FFT, the receiver an FFT.
+8. **Spread spectrum** last: DSSS against a jammer, then LoRa below the noise.
 
 ## Sharing a set-up
 
@@ -61,6 +62,9 @@ Bump the tag at the start of each term.
 | Why does Wi-Fi drop from 256-QAM to 16-QAM far from the router? | Digital, 256-QAM vs 16-QAM BER curves at 15–20 dB |
 | Why differential PSK? | Digital, DBPSK vs BPSK with a 60° phase offset |
 | Why O-QPSK / π/4-DQPSK? | Digital, the I/Q trajectory card: QPSK goes through zero |
+| Why does a shorter pulse need more bandwidth? | Time ↔ Freq, rectangular pulse: halve τ, or stretch with a = 2; duration × bandwidth stays put |
+| What does a delay do to a spectrum? | Time ↔ Freq, delay the pulse: magnitude unchanged, phase tilts |
+| Why does AM put copies at ±f_c? | Time ↔ Freq, any pulse on a carrier |
 | What is a cyclic prefix for? | OFDM, echo delay above and below L |
 | Why do some subcarriers fail? | OFDM, an echo with gain near 1: errors pile up at the notches of \|H[k]\| |
 | What is processing gain? | Spread spectrum, DSSS: jammer on, compare with and without spreading |

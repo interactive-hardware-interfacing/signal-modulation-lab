@@ -2,6 +2,7 @@
 // coherent (product) detector; the recovered message is compared with what was sent, and the
 // whole receiver also runs at audio rate so students can hear the result.
 
+import { interpPeriodic } from '../../core/special.js';
 import { simulateLink, RECEIVERS, TX_SCHEMES, coherentOutputSnrDb, convertSnrDb } from '../../core/demod.js';
 import { fft } from '../../core/special.js';
 import { demodClips } from '../../core/audio.js';
@@ -111,7 +112,9 @@ export default {
       a = Math.min(a * 1.15, pk * 3);
       P.begin({ x: [0, T], y: [-a, a], xLabel: 'time (ms)', yLabel: 'r(t)' });
       P.line(tms, L.r, { color: COLORS.faint2, width: 1 });
-      P.line(tms, L.rf, { color: COLORS.blue, width: 1 });
+      // the band-passed signal is band-limited and the window periodic: interpolate it exactly so the carrier draws smooth
+      if (!this.rfFine || this.rfFine.src !== L.rf) { const y = interpPeriodic(L.rf, 4), dt = (tms[1] - tms[0]) / 4; this.rfFine = { src: L.rf, y, t: Float64Array.from(y, (_, i) => i * dt + tms[0]) }; }
+      P.line(this.rfFine.t.subarray(0, (tms.length - 1) * 4 + 1), this.rfFine.y.subarray(0, (tms.length - 1) * 4 + 1), { color: COLORS.blue, width: 1 });
       const envRef = this.tx === 'AM' ? Array.from(L.m, (v) => 1 + this.mu * v) : Array.from(L.m);
       P.line(tms, envRef, { color: COLORS.orange, width: 1.5, dash: [6, 4] });
       P.legend([{ label: 'at the antenna (all noise)', color: COLORS.faint2 }, { label: this.tx === 'SSB' ? 'after band-pass f_c … f_c + B' : 'after band-pass f_c ± B', color: COLORS.blue }, { label: this.tx === 'AM' ? '1 + μm(t)' : 'm(t)', color: COLORS.orange, dash: [6, 4] }]);

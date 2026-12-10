@@ -131,6 +131,8 @@ export function appChecks(check, mark) {
       const src = read(`app/tabs/${t.id}.js`);
       const keys = [...src.matchAll(/getNum\(st, '([a-z]+)_|getStr\(st, '([a-z]+)_|getBool\(st, '([a-z]+)_/g)].map((m) => m[1] ?? m[2] ?? m[3]);
       check(`${t.id}: reads URL keys only under its prefix "${t.prefix}_"`, keys.length > 0 && keys.every((k) => k === t.prefix), true);
+      const boolKeys = [...src.matchAll(/getBool\(st, '([a-z]+_[a-z0-9]+)'/g)].map((m) => m[1]);
+      check(`${t.id}: every on/off setting goes back into the URL as 1 or 0`, boolKeys.every((k) => new RegExp(`${k}: [^,}]*\\? '1' : '0'`).test(src)), true);
     }
     const prefixes = TABS.map((t) => (read(`app/tabs/${t.id}.js`).match(/get(?:Num|Str|Bool)\(st, '([a-z]+)_/) ?? [])[1]);
     check('URL prefixes differ between tabs', new Set(prefixes).size === TABS.length, true);

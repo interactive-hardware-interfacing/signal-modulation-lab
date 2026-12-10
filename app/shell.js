@@ -243,6 +243,15 @@ export class Shell {
     this.flash(ok ? 'Link copied' : 'Copy failed: use the address bar');
   }
 
+  /** Rebuild the current tab from its own getState() (after a tab changes several values at once). */
+  reload() {
+    if (!this.tab) return;
+    const st = this.tab.getState(), out = { tab: this.tab.id };
+    for (const [k, v] of Object.entries(st)) out[k] = String(v);
+    this.state = out;
+    this.select(this.tab.id);
+  }
+
   reset() {
     if (!this.tab) return;
     this.state = Object.create(null);

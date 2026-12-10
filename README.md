@@ -24,6 +24,7 @@ every deploy).
 | OFDM | Wi-Fi's modulation: a typed message on N = 16–64 subcarriers (BPSK to 64-QAM), the overlapping-but-orthogonal subcarrier spectra, one OFDM symbol in time with its cyclic prefix, a two-path echo channel and its \|H[k]\| (true and estimated from a preamble), the constellation before and after the one-tap equalizer, and bit errors per subcarrier. An echo longer than the prefix causes ISI no equalizer can fix. | Unitary IFFT/FFT; preamble channel estimate; equalizer estimated / ideal / none |
 | Spread spectrum | **DSSS**: a message spread by Barker-11 or an m-sequence (7–63 chips), a narrowband jammer, the spectrum before and after despreading, the code's autocorrelation, correlator outputs and BER against J/S, with and without spreading. **LoRa**: chirp symbols (SF 7–10) received below the noise, a spectrogram with the ideal chirp path drawn over it, the dechirp + FFT of one symbol, and symbol error rate against SNR. | Correlate-and-sum receiver; dechirp and FFT; Monte Carlo (LoRa curves precomputed and checked by the bench) |
 | Sampling and aliasing | A tone (or two) sampled at f_s: samples and their sinc reconstruction, the windowed spectrum the ADC reports, the folding diagram, and a spectrogram of a 0 → 20 kHz chirp bouncing off f_s/2. | Whittaker–Shannon interpolation; 1024-point FFT; short-time FFT |
+| Time ↔ Freq | One signal in both domains side by side: a pulse (rectangular, triangular, Gaussian, exponential, sinc) or a periodic signal (sine, two tones, square, pulse train, triangle, sawtooth, AM, FM). Stretch it, delay it or put it on a carrier and watch y(t), \|Y(f)\| and the phase change, with the original drawn faintly behind; a card states the theorem behind each operation with today's numbers. Energy or power in both domains (Parseval), 99% duration and bandwidth, duration × bandwidth. | Pulses: 16 384-point FFT over 64 ms, against the closed-form pairs; periodic: Fourier-series lines from one period |
 | FFT | How samples become a spectrum: pick a bin k, multiply the samples by its cosine and sine, add up; the same sum drawn as phasors tip to tail ending at X[k]; the spectrum with that bin highlighted; and back again, the signal rebuilt from its M strongest bins. Signals: tone, tone + harmonic, square, pulse, AM, chirp, tone in noise; N from 8 to 128; windows; leakage and aliasing. | DFT term by term (checked against the FFT), inverse DFT between the samples |
 | About | What each tab shows, how its numbers are computed, every equation (typeset with vendored KaTeX), and what to look for. | |
 
@@ -62,13 +63,14 @@ npm run smoke          # headless Chromium through every tab and control (needs 
 | `demod.js` | exact filters, noise level before and after the front end, receiver gain cos φ, output SNR against 2μ²P_m/(1+μ²P_m)·SNR, receiver bandwidth and the 2B/2W SNR reference, threshold effect, overmodulation, determinism |
 | `digital.js` | unit energy, Gray coding, text → symbols → text for every scheme, channel offsets, BER simulation against theory, raised-cosine ISI, root-raised-cosine matched filter (zero ISI, noise back to σ²); for the added schemes: waveform BER of all eleven against theory, Marcum Q and I₀, differential decoding under a 70° rotation, envelope minima of QPSK vs O-QPSK and π/4-DQPSK, the O-QPSK half-symbol offset |
 | `ofdm.js` | IFFT/FFT round trip and power, subcarrier orthogonality, the echo's \|H[k]\|, exact preamble estimate without noise, errors without an equalizer and with an echo longer than the prefix, BER with ideal equalization against theory, cost of estimating the channel |
+| `timefreq.js` | FFT of every pulse against its closed-form pair (also after stretch, delay and carrier), Parseval, Y(0) = area, the scaling, delay (magnitude unchanged, phase slope) and modulation theorems, duration × bandwidth invariant under stretching; square, pulse-train, triangle, AM and FM lines against closed forms; the lines rebuild y(t) after all three operations |
 | `spread.js` | Barker and m-sequence autocorrelation, DSSS despreading, ≥ 10× fewer errors with spreading against a jammer, no gain against white noise, BER near the jammer-as-noise approximation, LoRa chirp envelope and exact dechirping, bits ↔ chirps, sensitivity by SF, the precomputed SER table against a live run |
 | `sampling.js` | alias frequency (range, periodicity, mirror), zones, sinc reconstruction, window leakage, chirp spectrogram tracking |
 | `dft.js` | slow DFT equals the FFT, terms add up to X[k], conjugate symmetry, Parseval, amplitudes (square-wave harmonics, windows), leakage, aliasing, exact rebuild from every bin |
 | `gfsk.js` | Gaussian filter −3 dB at BT/T_b, phase continuity, noiseless round trips for BT 0.3 → ∞, discriminator levels, centre vs edge sampling, spectrum narrowing with BT, determinism |
 | `audio.js` | clip lengths and levels, AM loudness swing (1−μ)/(1+μ), FM constant loudness, receiver clip silent at φ = 90° |
 | `app.js` | link sanitizing (hostile notes, unknown keys, prototype pollution, long values), URL-state helpers, CSV and export names, plot ticks, theme palettes and contrast, KaTeX rendering of every equation, the report link against the issue forms, the tab registry, the page skeleton |
-| `golden.js` | 85 numbers the tabs show at their defaults, frozen in `bench/golden.json` |
+| `golden.js` | 90 numbers the tabs show at their defaults, frozen in `bench/golden.json` |
 
 Options: `--only demod` runs matching sections, `--quiet` prints failures only. If you change a
 number on purpose, re-freeze with `npm run freeze` and say why in the commit.
@@ -78,7 +80,7 @@ button, the Listen buttons, URL round trips, accessible names, CSV and PNG downl
 link, About-page links, tab switching and reset, keyboard operation, typing in the message box,
 assignment links (including a hostile link that tries to inject markup), dark mode, typeset
 equations, the audio marking, the GFSK sample-point slider (edge sampling must make more errors
-than centre sampling), both modes of the Spread spectrum tab, the grouped top bar fitting on one line, and a 390 px phone layout. Both run in CI before every deploy.
+than centre sampling), both modes of the Spread spectrum tab, the grouped top bar fitting on one line (also in DejaVu Sans, the CI runner's wider font), and a 390 px phone layout. Both run in CI before every deploy.
 
 Open items, including tests still to write, are in `docs/open-items.md`.
 
@@ -113,6 +115,7 @@ core/                   the numerics, no DOM: everything runs under node in the 
   gfsk.js               Gaussian filter, GFSK modulator, quadrature discriminator, bit slicer, spectrum
   dft.js                the DFT term by term, amplitudes, inverse DFT between samples, the FFT tab's signals
   ofdm.js               subcarriers, unitary IFFT/FFT, cyclic prefix, echo channel, preamble estimate, one-tap equalizer
+  timefreq.js           pulses and periodic signals, numerical and closed-form transforms, Fourier-series lines, the three operations
   spread.js             PN codes (Barker, m-sequences), DSSS with a jammer, LoRa chirps, dechirp + FFT, SER table
   audio.js              audio clips built from the same numerics
 bench/

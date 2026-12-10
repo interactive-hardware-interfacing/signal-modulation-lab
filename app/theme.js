@@ -32,7 +32,8 @@ export function initTheme(button, onChange) {
   const sync = () => {
     const dark = currentTheme() === 'dark';
     button.setAttribute('aria-pressed', String(dark));
-    button.textContent = dark ? 'Light mode' : 'Dark mode';
+    button.textContent = dark ? 'Light' : 'Dark';
+  button.title = dark ? 'Switch to light mode' : 'Switch to dark mode';
     button.title = dark ? 'Switch to the light theme' : 'Switch to the dark theme';
   };
   sync();

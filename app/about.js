@@ -12,6 +12,20 @@ export const INFO = {
     ],
     look: ['AM changes the carrier’s height, FM the spacing of its cycles, PSK its timing (a 180° flip at each change of bit).', 'Above μ = 1 the AM envelope crosses zero.'],
   },
+  timefreq: {
+    what: 'One signal in both domains at once. Pick a single pulse (an energy signal: rectangular, triangular, Gaussian, decaying exponential or sinc, width τ) or a periodic signal (a power signal: sine, two tones, square wave, pulse train, triangle, sawtooth, AM or FM tone, fundamental f₀). Then stretch it, delay it, or multiply it by a carrier, and see what each operation does to the waveform, to |Y(f)| and to the phase, with the original drawn faintly behind.',
+    how: 'Time in ms, frequency in kHz. A pulse’s spectrum is computed numerically: y(t) is sampled at 256 kHz over a 64 ms window (16 384 points), FFT’d, scaled by Δt and phase-corrected for the window’s start, giving X(f) every 15.6 Hz; the closed-form pair, with the same operations applied by the theorems, is drawn dashed on top (the bench checks they agree). A periodic signal’s lines are its Fourier-series coefficients c_n (n = −200 … 200), from an FFT over exactly one period, with the jumps of the square wave and pulse train set to their midpoint; the operations then move and rotate the lines exactly. The time traces are evaluated directly, dense enough for the fastest thing on screen. Energy and power are computed in both domains; widths are the shortest spans holding 99% of the energy (or power). Spectra are two-sided: a real signal’s magnitude is symmetric about f = 0.',
+    eqs: [
+      ['Fourier transform pair (energy signals)', String.raw`X(f) = \int_{-\infty}^{\infty} x(t)\, e^{-j2\pi f t}\, dt, \qquad x(t) = \int_{-\infty}^{\infty} X(f)\, e^{\,j2\pi f t}\, df`],
+      ['Fourier series (period T₀ = 1/f₀)', String.raw`x(t) = \sum_{n} c_n\, e^{\,j2\pi n f_0 t}, \qquad c_n = \frac{1}{T_0}\int_{0}^{T_0} x(t)\, e^{-j2\pi n f_0 t}\, dt`],
+      ['The pairs', String.raw`\operatorname{rect}\!\left(\tfrac{t}{\tau}\right) \leftrightarrow \tau \operatorname{sinc}(f\tau), \quad \Lambda\!\left(\tfrac{t}{\tau}\right) \leftrightarrow \tau \operatorname{sinc}^2(f\tau), \quad e^{-\pi (t/\tau)^2} \leftrightarrow \tau\, e^{-\pi (f\tau)^2}, \quad e^{-t/\tau}u(t) \leftrightarrow \frac{\tau}{1 + j2\pi f\tau}, \quad \operatorname{sinc}\!\left(\tfrac{t}{\tau}\right) \leftrightarrow \tau \operatorname{rect}(f\tau)`],
+      ['Stretch (time scaling)', String.raw`x(at) \leftrightarrow \frac{1}{|a|}\, X\!\left(\frac{f}{a}\right)`],
+      ['Delay (time shift)', String.raw`x(t - t_0) \leftrightarrow X(f)\, e^{-j2\pi f t_0}: \quad |X| \text{ unchanged, phase slope } -360^\circ\, t_0 \text{ per unit } f`],
+      ['Carrier (modulation)', String.raw`x(t)\cos 2\pi f_c t \leftrightarrow \tfrac{1}{2} X(f - f_c) + \tfrac{1}{2} X(f + f_c)`],
+      ['Parseval', String.raw`\int |x(t)|^2\, dt = \int |X(f)|^2\, df, \qquad \frac{1}{T_0}\int_{T_0} |x(t)|^2\, dt = \sum_n |c_n|^2`],
+    ],
+    look: ['Short in time, wide in frequency: the duration × bandwidth readout does not move when you stretch.', 'A delay leaves |Y(f)| alone and tilts the phase; the steeper the tilt, the longer the delay.', 'A carrier makes two half-height copies at ±f_c: double-sideband AM, as on the Analog tab.', 'Rectangle and sinc swap roles between the two domains (duality); the Gaussian keeps its shape in both.', 'Jumps in time (rectangle, square wave, sawtooth) mean slowly falling spectra (1/f); smoother shapes (triangle) fall as 1/f².'],
+  },
   fft: {
     what: 'How a block of N samples becomes a spectrum. Pick a bin k: the samples are multiplied by that bin’s cosine and sine and added up; the same sum drawn as N little phasors laid tip to tail ends at X[k]. Doing this for every k gives the spectrum. Going back, the signal is rebuilt from its M strongest bins.',
     how: 'The DFT is computed term by term (the slow way, so every term can be drawn); the bench checks it against the FFT. Amplitudes are one-sided and divided by the window’s sum, so a unit cosine on a bin reads 1 with any window. The rebuild uses the plain (unwindowed) DFT and evaluates the inverse sum between the samples too.',
@@ -134,7 +148,7 @@ export function renderAbout(tabs, go) {
   const page = el('article', { class: 'about-page' });
   page.append(
     el('h1', { text: 'Signals & Modulation Lab' }),
-    el('p', { text: 'Browser simulations for an introduction to communication systems: analog modulation, demodulation in noise, digital constellations and bit error rate, a GFSK link (the nRF24L01 and Bluetooth modulation), OFDM, spread spectrum (DSSS and LoRa), sampling and the FFT. Everything runs in the page; no board is needed. Every view can be shared as a link, and the noise is seeded so a link reproduces exactly what a student saw.' }),
+    el('p', { text: 'Browser simulations for an introduction to communication systems: analog modulation, demodulation in noise, digital constellations and bit error rate, a GFSK link (the nRF24L01 and Bluetooth modulation), OFDM, spread spectrum (DSSS and LoRa), sampling, time and frequency views, and the FFT. Everything runs in the page; no board is needed. Every view can be shared as a link, and the noise is seeded so a link reproduces exactly what a student saw.' }),
     el('p', { text: `Build: ${SEMESTER}. Exported files carry this tag in their names.` }),
   );
   for (const t of tabs) {

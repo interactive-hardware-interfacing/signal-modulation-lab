@@ -69,11 +69,17 @@ contents, so a text input keeps its focus while the student types: see the messa
    textbook number. Add the tab's default readouts to `bench/tests/golden.js` and re-freeze.
 2. Create `app/tabs/<id>.js` following the contract and register it in `app/tabs/index.js`.
 3. Add its entry to `INFO` in `app/about.js` (what / how / equations / look for).
-4. Prefix its URL keys (`ov_`, `am_`, `dm_`, `dg_`, `gf_`, `of_`, `ss_`, `sp_`, `ft_` are taken) and put every control in `getState()`.
+4. Prefix its URL keys (`ov_`, `am_`, `dm_`, `dg_`, `gf_`, `of_`, `ss_`, `sp_`, `tf_`, `ft_` are taken); on/off settings go into the URL as `'1'`/`'0'` (the bench checks this) and put every control in `getState()`.
 5. `npm test` and `npm run smoke` must pass; `bench/tests/app.js` also lints the tab against the contract. The smoke test drags every slider to both ends,
    clicks every toggle and button, round-trips the URL and checks every control has a name.
 
 ## Numerical notes
+
+**Drawing dense traces.** `Plot.line` draws every sample unless there are more than about six
+per device pixel; then each device-pixel column keeps its first, lowest, highest and last sample
+in time order (M4 reduction), which draws the same picture as the full trace. Give a carrier at
+least ~16 samples per cycle on screen, or it will look angular however it is drawn: evaluate it
+densely for display, or use `interpPeriodic` (core/special.js) for a band-limited periodic record.
 
 - **Analog spectra**: an FFT of the complex envelope over exactly one message period (2 / f_m;
   the two-tone message repeats every 2 / f_m). Every component is on a bin, so line amplitudes are

@@ -1,5 +1,6 @@
 // erfc, Q, Bessel and FFT against reference values and identities.
 import { erfc, qfunc, besselJ, fft } from '../../core/special.js';
+import * as S from '../../core/special.js';
 import { mulberry32, gaussian } from '../../core/rng.js';
 
 export function specialChecks(check, mark) {
@@ -65,5 +66,13 @@ export function specialChecks(check, mark) {
     m /= N; v = v / N - m * m;
     check('gaussian mean 0', m, 0, 0.01);
     check('gaussian variance 1', v, 1, 0.01);
+  }
+  mark('band-limited interpolation');
+  {
+    const n = 128, f = (t) => Math.cos(2 * Math.PI * 9 * t + 0.4) + 0.5 * Math.sin(2 * Math.PI * 30 * t);
+    const x = Float64Array.from({ length: n }, (_, i) => f(i / n)), y = S.interpPeriodic(x, 8);
+    let e = 0; for (let j = 0; j < y.length; j++) e = Math.max(e, Math.abs(y[j] - f(j / (8 * n))));
+    check('interpPeriodic rebuilds a band-limited periodic signal between its samples', e, 0, 1e-12);
+    check('…and passes through the original samples', Math.max(...Array.from(x, (v, i) => Math.abs(y[8 * i] - v))), 0, 1e-12);
   }
 }

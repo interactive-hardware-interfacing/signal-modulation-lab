@@ -13,6 +13,7 @@ import * as G from '../../core/gfsk.js';
 import * as F from '../../core/dft.js';
 import * as await_ofdm from '../../core/ofdm.js';
 import * as SP from '../../core/spread.js';
+import * as TFQ from '../../core/timefreq.js';
 import { mulberry32 as rngG, gaussian as gaussG } from '../../core/rng.js';
 
 const FILE = join(dirname(fileURLToPath(import.meta.url)), '..', 'golden.json');
@@ -65,6 +66,16 @@ export function goldenValues() {
     g['spread.barker11.sum'] = SP.code('barker11').reduce((a, b) => a + b, 0);
     g['spread.dsss.default.errors'] = SP.dsssLink(D.textToBits('Hello GPS!'), { chips: SP.code('barker11'), spc: 4, ebN0Db: 8, jsDb: 3, jamFreq: 0.3, seed: 1 }).errors;
     g['spread.lora.sf8.-10dB.errors'] = SP.loraLink(SP.bitsToChirps(D.textToBits('Hello GPS!'), 8), { SF: 8, snrDb: -10, seed: 1 }).dec.filter((d, i, a) => d !== SP.bitsToChirps(D.textToBits('Hello GPS!'), 8)[i]).length;
+  }
+  // Time and frequency tab defaults: rect pulse τ = 1 ms; square wave f₀ = 1 kHz
+  {
+    const S = TFQ.pulseSpectrum('rect', { width: 1 });
+    g['timefreq.rect.energy'] = TFQ.energyTime(S.y, S.dt);
+    g['timefreq.rect.bw99_kHz'] = TFQ.spanHolding(S.f, Array.from(S.re, (r, i) => r * r + S.im[i] ** 2), 0.99);
+    g['timefreq.rect.dur99_ms'] = TFQ.durationHolding(S.t, S.y, 0.99);
+    const L = TFQ.periodicLines('square', { f0: 1 });
+    g['timefreq.square.lines'] = L.length;
+    g['timefreq.square.power_lines'] = L.reduce((s, l) => s + l.mag ** 2, 0);
   }
   // FFT tab default: one tone at 3 bins, N = 32
   g['fft.default.amp_k3'] = F.amplitudes(F.dft(F.samples('tone', { N: 32, f: 3 })))[3];

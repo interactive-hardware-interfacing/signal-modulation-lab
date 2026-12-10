@@ -117,30 +117,42 @@ export class Plot {
   end() { if (this.clipped) { this.ctx.restore(); this.clipped = false; } }
 
   /**
-   * Polyline in data coordinates. NaN breaks the line. Dense data is reduced to a min/max pair
-   * per pixel column, so a 20 000-sample carrier still draws as a filled band, quickly.
+   * Polyline in data coordinates. NaN breaks the line. The full curve is drawn unless there are
+   * more than ~6 samples per device pixel; then each device-pixel column keeps its first, lowest,
+   * highest and last sample in time order (M4 reduction), which draws the same picture as the
+   * full curve, so a 20 000-sample carrier is still quick and a sine is still smooth.
    */
   line(xs, ys, { color = COLORS.blue, width = 1.5, dash = null, alpha = 1 } = {}) {
-    const ctx = this.ctx, n = xs.length;
+    const ctx = this.ctx, n = xs.length, dpr = window.devicePixelRatio || 1;
     ctx.strokeStyle = color; ctx.lineWidth = width; ctx.globalAlpha = alpha;
-    ctx.setLineDash(dash ?? []); ctx.lineJoin = 'round';
+    ctx.setLineDash(dash ?? []); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
     ctx.beginPath();
-    const cols = this.px.r - this.px.l;
-    if (n > 3 * cols) {
-      let col = -1, lo = 0, hi = 0, first = true;
-      const flush = () => { if (col < 0) return; const X = this.px.l + col + 0.5; if (first) { ctx.moveTo(X, lo); first = false; } else ctx.lineTo(X, lo); ctx.lineTo(X, hi); };
+    const cols = Math.ceil((this.px.r - this.px.l) * dpr);
+    let pen = false;
+    const to = (X, Y) => { if (pen) ctx.lineTo(X, Y); else { ctx.moveTo(X, Y); pen = true; } };
+    if (n > 6 * cols) {
+      let col = null, fX = 0, fY = 0, lX = 0, lY = 0, mnX = 0, mnY = 0, mxX = 0, mxY = 0, iMn = 0, iMx = 0;
+      const flush = () => {
+        if (col === null) return;
+        to(fX, fY);
+        if (iMn < iMx) { to(mnX, mnY); to(mxX, mxY); } else { to(mxX, mxY); to(mnX, mnY); }
+        to(lX, lY);
+      };
       for (let i = 0; i < n; i++) {
-        if (!Number.isFinite(ys[i])) continue;
-        const c = Math.floor(this.X(xs[i]) - this.px.l), Y = this.Y(ys[i]);
-        if (c !== col) { flush(); col = c; lo = hi = Y; } else { lo = Math.min(lo, Y); hi = Math.max(hi, Y); }
+        if (!Number.isFinite(ys[i])) { flush(); col = null; pen = false; continue; }
+        const X = this.X(xs[i]), Y = this.Y(ys[i]), c = Math.floor((X - this.px.l) * dpr);
+        if (c !== col) { flush(); col = c; fX = lX = mnX = mxX = X; fY = lY = mnY = mxY = Y; iMn = iMx = i; }
+        else {
+          lX = X; lY = Y;
+          if (Y < mnY) { mnY = Y; mnX = X; iMn = i; }
+          if (Y > mxY) { mxY = Y; mxX = X; iMx = i; }
+        }
       }
       flush();
     } else {
-      let pen = false;
       for (let i = 0; i < n; i++) {
         if (!Number.isFinite(ys[i])) { pen = false; continue; }
-        const X = this.X(xs[i]), Y = this.Y(ys[i]);
-        if (pen) ctx.lineTo(X, Y); else { ctx.moveTo(X, Y); pen = true; }
+        to(this.X(xs[i]), this.Y(ys[i]));
       }
     }
     ctx.stroke();
