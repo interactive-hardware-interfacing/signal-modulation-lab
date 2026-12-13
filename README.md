@@ -74,7 +74,7 @@ npm run verify         # independent re-derivation in NumPy/SciPy (needs both) +
 | `gfsk.js` | Gaussian filter −3 dB at BT/T_b, phase continuity, noiseless round trips for BT 0.3 → ∞, discriminator levels, centre vs edge sampling, spectrum narrowing with BT, determinism |
 | `audio.js` | clip lengths and levels, AM loudness swing (1−μ)/(1+μ), FM constant loudness, receiver clip silent at φ = 90° |
 | `app.js` | link sanitizing (hostile notes, unknown keys, prototype pollution, long values), URL-state helpers, CSV and export names, plot ticks, theme palettes and contrast, KaTeX rendering of every equation, the report link against the issue forms, every tab listed in both bug forms, on/off settings written to the URL as 1/0, the tab registry, the page skeleton |
-| `about.js` | every About equation parses in KaTeX strict mode (the vendored bundle, run under Node), every tab has a complete entry and none is orphaned, the numbers the text quotes are imported from the tabs and cores it describes, nothing it promises is already built |
+| `about.js` | every About equation parses in KaTeX strict mode (the vendored bundle, run under Node) and carries an explanation and a list of its symbols, every tab has a complete entry and none is orphaned, the numbers the text quotes are imported from the tabs and cores it describes, nothing it promises is already built |
 | `golden.js` | 96 numbers the tabs show at their defaults, frozen in `bench/golden.json` |
 
 ### Audit (before each semester)
@@ -118,7 +118,7 @@ app/
   audio.js              Web Audio playback of clips from core/audio.js
   state.js              URL query string <-> state; CSV and download helpers (semester tag in file names)
   version.js            the semester tag
-  about.js              the About page: per-tab text and equations (TeX)
+  about.js              the About page: per-tab text, equations (TeX) and their explanations
   style.css             same palette and type as intro-emf-lab
   tabs/                 one module per tab; tabs/index.js is the registry
 core/                   the numerics, no DOM: everything runs under node in the bench

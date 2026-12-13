@@ -1,4 +1,5 @@
-// The About page: every equation parses in KaTeX (strict), every tab has a complete entry and no
+// The About page: every equation parses in KaTeX (strict) and comes with an explanation and a list of
+// its symbols (which parse too), every tab has a complete entry and no
 // entry is orphaned, the numbers it quotes are the code's numbers, and nothing it promises is
 // already done or decided against.
 import { readFileSync } from 'node:fs';
@@ -30,10 +31,10 @@ export async function aboutChecks(check, mark) {
     check(`${t.id}: has an About entry with what, how, equations and look-for`, !!(i && i.what && i.how && i.eqs?.length && i.look?.length), true);
   }
   for (const id of Object.keys(INFO)) check(`About entry "${id}" belongs to a tab`, TABS.some((t) => t.id === id), true);
-  let n = 0, bad = 0, warned = 0;
+  let n = 0, bad = 0, warned = 0, badSyms = 0;
   for (const [id, info] of Object.entries(INFO)) {
     const titles = new Set();
-    for (const [title, tex] of info.eqs) {
+    for (const [title, tex, why, vars] of info.eqs) {
       n++;
       check(`${id}: equation title "${title.slice(0, 40)}" is unique in its tab`, !titles.has(title), true); titles.add(title);
       const warnings = [];
@@ -42,9 +43,20 @@ export async function aboutChecks(check, mark) {
       if (warnings.length) { warned++; check(`${id}: "${title.slice(0, 40)}" is LaTeX-clean: ${warnings[0].slice(0, 70)}`, false, true); }
       // unicode that reads fine in prose renders as odd glyphs or errors inside math
       check(`${id}: "${title.slice(0, 40)}" keeps subscripts, superscripts and minus signs in TeX, not unicode`, /[₀-ₜ²³−…×≈·]/.test(tex), false);
+      // the card explains itself: a sentence or two, then every symbol with its meaning
+      check(`${id}: "${title.slice(0, 40)}" says what the equation means`, typeof why === 'string' && why.length > 40 && /[.!?]$/.test(why), true);
+      check(`${id}: "${title.slice(0, 40)}" lists its symbols`, Array.isArray(vars) && vars.length >= 2 && vars.every((v) => v.length === 2 && v[0] && v[1]?.length > 3), true);
+      const syms = new Set();
+      for (const [sym] of vars ?? []) {
+        check(`${id}: "${title.slice(0, 30)}" lists ${sym.slice(0, 24)} once`, !syms.has(sym), true); syms.add(sym);
+        let ok = !/[₀-ₜ²³−…×≈·]/.test(sym);
+        try { katex.renderToString(sym, { throwOnError: true, strict: 'error' }); } catch { ok = false; }
+        if (!ok) { badSyms++; check(`${id}: "${title.slice(0, 30)}" symbol ${sym.slice(0, 24)} parses in KaTeX strict mode`, false, true); }
+      }
     }
   }
   check(`all ${n} equations parse in KaTeX strict mode`, bad + warned, 0, 0);
+  check('every symbol in the variable lists parses in KaTeX strict mode', badSyms, 0, 0);
   check('the smoke test’s floor for typeset equations is below the real count', n > 40, true);
 
   mark('about: says what the code does');
@@ -66,5 +78,6 @@ export async function aboutChecks(check, mark) {
   check('no "Coming later" section (the superheterodyne receiver is built; hardware is a separate repository)', /Coming later|hardware mode/i.test(src), false);
   check('the intro names the superheterodyne receiver', /superheterodyne/i.test(src.slice(src.indexOf('renderAbout'))), true);
   check('the page links to the repository and credits KaTeX', /REPO/.test(src) && /KaTeX/.test(src), true);
+  check('no dated audit record is cited (there is none in the repository)', /audit record|audit-20\d\d/i.test(src), false);
   check('every general section has an id for the contents list', /id: 'conventions'/.test(src) && /id: 'checks'/.test(src) && /id: 'simplifications'/.test(src), true);
 }
